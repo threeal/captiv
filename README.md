@@ -1,39 +1,21 @@
-# SwiftUI Starter
+# Captiv
 
-A minimal template for building a macOS app with [SwiftUI](https://developer.apple.com/swiftui/), set up so that formatting, linting, tests, and releases take care of themselves.
+A native macOS app that turns an Apple Silicon Mac into a low-latency monitor for a game console. It shows the picture and plays the sound from a USB HDMI capture card in one window, keeps the Mac awake while it runs, and adjusts brightness and color like a monitor's own controls.
 
-## What You Get
+This project is at an early stage: so far it's only an empty window, with no capture yet.
 
-- **On every commit** — a pre-commit hook builds the app and its tests, fixes what [swift-format](https://github.com/swiftlang/swift-format) and [dprint](https://dprint.dev/) can fix in place, and stops the commit when something is left for you to fix.
-- **On every pull request and push to `main`** — the Check workflow runs the same hook across all files, and runs the unit and UI tests with 100% coverage required.
-- **On every tag you push** — the Release workflow checks that the tag matches the app's version in `Project.swift`, creates a draft GitHub release, then builds the app and attaches it to the draft.
-- **Every day** — [Dependabot](https://docs.github.com/en/code-security/dependabot) opens pull requests to update Swift package dependencies and GitHub Actions.
+## Setup
 
-## Starting a Project
+Install [Xcode](https://developer.apple.com/xcode/), [Tuist](https://tuist.dev/), [Lefthook](https://lefthook.dev/), and [dprint](https://dprint.dev/), then fetch the Swift package dependencies and register the pre-commit hook:
 
-1. Create a new repository from this template on GitHub using [this link](https://github.com/new?template_name=swiftui-starter&template_owner=threeal), then clone it.
+```sh
+tuist install
+lefthook install
+```
 
-2. Install [Xcode](https://developer.apple.com/xcode/), [Tuist](https://tuist.dev/), [Lefthook](https://lefthook.dev/), and [dprint](https://dprint.dev/), then fetch the Swift package dependencies and register the pre-commit hook:
+## Development
 
-   ```sh
-   tuist install
-   lefthook install
-   ```
-
-3. Make the template yours:
-
-   - **`Project.swift`** — Rename the project and its targets to your own, set the version your project starts from, and replace the `com.example.counter` bundle IDs and the app category.
-   - **`Counter/`** — Replace the placeholder counter app and its tests with your own code.
-   - **`README.md`** — Replace with a description of your project.
-   - **`LICENSE`** — Replace with your preferred license, or keep the [Unlicense](https://unlicense.org/).
-
-   If your project also targets iOS, add `.iPhone` and `.iPad` to each target's `destinations` in `Project.swift`, and give its `deploymentTargets` an iOS version too.
-
-4. Commit and push. The hook and the Check workflow both run for the first time, and should pass before you start writing your own code.
-
-## Developing
-
-Generate the Xcode project from `Project.swift` and open it in Xcode, where you can run the app and its tests:
+Write code in `Captiv/Sources/` and UI tests in `Captiv/UITests/`. Generate the Xcode project from `Project.swift` and open it in Xcode, where you can run the app and its tests:
 
 ```sh
 tuist generate
@@ -47,9 +29,11 @@ tuist test
 
 Add Swift package dependencies to `Tuist/Package.swift`, reference them from targets in `Project.swift` with `.external(name:)`, then fetch them with `tuist install`.
 
-The Check workflow requires 100% line coverage, counting both the unit and UI tests.
+The project enforces 100% line coverage on every run of the Check workflow.
 
-When the pre-commit hook fixes files, it stops the commit so you can review the fixes. Re-stage the changed files and commit again.
+Each `git commit` runs the pre-commit hook registered during setup, which builds the app, checks your changes, and fixes what it can in place. If it fixes files, it stops the commit so you can review the fixes; re-stage the changed files and commit again.
+
+After committing, push to `main` or open a pull request from another branch — CI will run the same checks across all files, plus the tests.
 
 ## Releasing
 

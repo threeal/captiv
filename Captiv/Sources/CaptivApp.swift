@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct CounterApp: App {
+struct CaptivApp: App {
   var body: some Scene {
     WindowGroup {
       ContentView()

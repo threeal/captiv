@@ -1,7 +1,7 @@
 import ProjectDescription
 
 let project = Project(
-  name: "Counter",
+  name: "Captiv",
   options: .options(
     disableBundleAccessors: true,
     disableSynthesizedResourceAccessors: true
@@ -13,39 +13,39 @@ let project = Project(
   ]),
   targets: [
     .target(
-      name: "Counter",
+      name: "Captiv",
       destinations: .macOS,
       product: .app,
-      bundleId: "com.example.counter",
+      bundleId: "io.github.threeal.captiv",
       deploymentTargets: .macOS("27.0"),
       infoPlist: .extendingDefault(with: [
         "CFBundleShortVersionString": "$(MARKETING_VERSION)",
         "CFBundleVersion": "$(MARKETING_VERSION)",
-        "LSApplicationCategoryType": "public.app-category.utilities",
+        "LSApplicationCategoryType": "public.app-category.games",
       ]),
-      buildableFolders: ["Counter/Resources", "Counter/Sources"],
+      buildableFolders: ["Captiv/Resources", "Captiv/Sources"],
       settings: .settings(base: [
         "ENABLE_APP_SANDBOX": "YES",
-        "MARKETING_VERSION": "1.0.0",
+        "MARKETING_VERSION": "0.1.0",
       ])
     ),
     .target(
-      name: "CounterTests",
+      name: "CaptivTests",
       destinations: .macOS,
       product: .unitTests,
-      bundleId: "com.example.counter.tests",
+      bundleId: "io.github.threeal.captiv.tests",
       deploymentTargets: .macOS("27.0"),
-      buildableFolders: ["Counter/Tests"],
-      dependencies: [.target(name: "Counter")]
+      buildableFolders: ["Captiv/Tests"],
+      dependencies: [.target(name: "Captiv")]
     ),
     .target(
-      name: "CounterUITests",
+      name: "CaptivUITests",
       destinations: .macOS,
       product: .uiTests,
-      bundleId: "com.example.counter.uitests",
+      bundleId: "io.github.threeal.captiv.uitests",
       deploymentTargets: .macOS("27.0"),
-      buildableFolders: ["Counter/UITests"],
-      dependencies: [.target(name: "Counter")]
+      buildableFolders: ["Captiv/UITests"],
+      dependencies: [.target(name: "Captiv")]
     ),
   ]
 )
