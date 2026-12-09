@@ -22,21 +22,15 @@ let project = Project(
         "CFBundleShortVersionString": "$(MARKETING_VERSION)",
         "CFBundleVersion": "$(MARKETING_VERSION)",
         "LSApplicationCategoryType": "public.app-category.games",
+        "NSMicrophoneUsageDescription": "Captiv plays the capture card's audio through your Mac.",
       ]),
       buildableFolders: ["Captiv/Resources", "Captiv/Sources"],
+      dependencies: [.target(name: "CaptivDevices"), .target(name: "CaptivKit")],
       settings: .settings(base: [
         "ENABLE_APP_SANDBOX": "YES",
+        "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT": "YES",
         "MARKETING_VERSION": "0.1.0",
       ])
-    ),
-    .target(
-      name: "CaptivTests",
-      destinations: .macOS,
-      product: .unitTests,
-      bundleId: "io.github.threeal.captiv.tests",
-      deploymentTargets: .macOS("27.0"),
-      buildableFolders: ["Captiv/Tests"],
-      dependencies: [.target(name: "Captiv")]
     ),
     .target(
       name: "CaptivUITests",
@@ -46,6 +40,32 @@ let project = Project(
       deploymentTargets: .macOS("27.0"),
       buildableFolders: ["Captiv/UITests"],
       dependencies: [.target(name: "Captiv")]
+    ),
+    .target(
+      name: "CaptivDevices",
+      destinations: .macOS,
+      product: .framework,
+      bundleId: "io.github.threeal.captiv.devices",
+      deploymentTargets: .macOS("27.0"),
+      buildableFolders: ["CaptivDevices/Sources"],
+      dependencies: [.target(name: "CaptivKit")]
+    ),
+    .target(
+      name: "CaptivKit",
+      destinations: .macOS,
+      product: .framework,
+      bundleId: "io.github.threeal.captiv.kit",
+      deploymentTargets: .macOS("27.0"),
+      buildableFolders: ["CaptivKit/Sources"]
+    ),
+    .target(
+      name: "CaptivKitTests",
+      destinations: .macOS,
+      product: .unitTests,
+      bundleId: "io.github.threeal.captiv.kit.tests",
+      deploymentTargets: .macOS("27.0"),
+      buildableFolders: ["CaptivKit/Tests"],
+      dependencies: [.target(name: "CaptivKit")]
     ),
   ]
 )

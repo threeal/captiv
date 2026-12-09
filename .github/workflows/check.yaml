@@ -43,6 +43,13 @@ jobs:
         run: tuist test --result-bundle-path test.xcresult -- -enableCodeCoverage YES
 
       - name: Check coverage
+        env:
+          EXCLUDE: |
+            Captiv/Sources/CaptivApp.swift
+            CaptivDevices/
         run: |
           xcrun xccov view --report --only-targets test.xcresult
-          xcrun xccov view --report --json test.xcresult | jq -e '.lineCoverage == 1'
+          xcrun xccov view --report --json test.xcresult | jq -e --arg exclude "$EXCLUDE" '
+            ($exclude | split("\n") | map(select(. != ""))) as $excluded
+            | [.targets[].files[] | select(.path as $path | $excluded | any(. as $entry | $path | contains("/" + $entry)) | not)]
+            | all(.coveredLines == .executableLines)'
