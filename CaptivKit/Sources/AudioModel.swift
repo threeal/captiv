@@ -1,6 +1,6 @@
 import Observation
 
-/// Lists the audio inputs and plays the selected one, keeping the Mac awake while one plays and tracking its recent levels.
+/// Lists the audio inputs and plays the selected one until stopped, keeping the Mac awake while one plays and tracking its recent levels.
 @Observable
 public final class AudioModel {
   /// How many recent levels ``levels`` keeps.
@@ -11,6 +11,9 @@ public final class AudioModel {
 
   public private(set) var inputs: [AudioInput] = []
   public private(set) var selectedInputID: String?
+
+  /// Whether the selected input plays, which it does from launch until stopped.
+  public private(set) var isPlaying = true
 
   /// The recent levels of the playing input, oldest first, each from 0 for silence to 1 for full scale.
   public private(set) var levels = Array(repeating: 0.0, count: levelCount)
@@ -32,7 +35,7 @@ public final class AudioModel {
     self.sleepBlocker = sleepBlocker
   }
 
-  /// Lists the inputs again and plays the default one, or the first one when the default isn't listed.
+  /// Lists the inputs again and selects the default one, or the first one when the default isn't listed.
   public func refresh() {
     inputs = provider.inputs()
     selectDefault()
@@ -40,7 +43,7 @@ public final class AudioModel {
 
   /// Lists the inputs again each time one connects or disconnects, until the calling task is cancelled.
   ///
-  /// The selected input keeps playing while it's still listed. Once it's gone, the default one plays instead, as in ``refresh()``.
+  /// The selected input stays selected while it's still listed. Once it's gone, the default one is selected instead, as in ``refresh()``.
   public func watchInputs() async {
     for await _ in provider.changes() {
       inputs = provider.inputs()
@@ -50,11 +53,16 @@ public final class AudioModel {
     }
   }
 
-  /// Plays the input with the given ID and keeps the Mac awake, or stops both when it's nil.
+  /// Selects the input with the given ID, or none when it's nil, and plays it unless stopped.
   public func select(_ inputID: String?) {
     selectedInputID = inputID
-    playback.play(inputID: inputID)
-    sleepBlocker.setBlocking(inputID != nil)
+    updatePlayback()
+  }
+
+  /// Resumes playing the selected input, or stops it while keeping it selected.
+  public func setPlaying(_ playing: Bool) {
+    isPlaying = playing
+    updatePlayback()
   }
 
   /// Reads the playing input's level now, adding it to ``levels`` and dropping the oldest.
@@ -62,6 +70,13 @@ public final class AudioModel {
     let decibels = levelSource.level() ?? Self.silentDecibels
     let level = Double(1 - min(max(decibels / Self.silentDecibels, 0), 1))
     levels = Array(levels.dropFirst()) + [level]
+  }
+
+  /// Plays the selected input and keeps the Mac awake while playing, or stops both.
+  private func updatePlayback() {
+    let playingID = isPlaying ? selectedInputID : nil
+    playback.play(inputID: playingID)
+    sleepBlocker.setBlocking(playingID != nil)
   }
 
   private func selectDefault() {
