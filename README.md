@@ -2,7 +2,7 @@
 
 A native macOS app that turns an Apple Silicon Mac into a low-latency monitor for a game console. It shows the picture and plays the sound from a USB HDMI capture card in one window, keeps the Mac awake while it runs, and adjusts brightness and color like a monitor's own controls.
 
-This project is at an early stage: so far it can only play an audio input, such as the capture card's, through the Mac's default output.
+This project is at an early stage: so far it can only play an audio input, such as the capture card's, through the Mac's default output, keeping the Mac awake while it plays.
 
 ## Setup
 
@@ -18,7 +18,7 @@ lefthook install
 The code is split by what it can be tested with:
 
 - `CaptivKit/` holds the app's screens and logic, with unit tests in `CaptivKit/Tests/`. It reaches capture devices only through protocols, so it runs the same with real devices or fake ones.
-- `CaptivDevices/` implements those protocols with AVFoundation, and is left untested, since CI runners have no capture devices.
+- `CaptivDevices/` implements those protocols with AVFoundation and other macOS APIs, and is left untested, since CI runners have no capture devices and the tests shouldn't change how the Mac behaves, such as keeping it awake.
 - `Captiv/` is the app itself, which connects the two, with UI tests in `Captiv/UITests/`. The UI tests launch it with fake audio inputs listed in the `CAPTIV_AUDIO_INPUTS` environment variable, so they never touch real devices.
 
 Generate the Xcode project from `Project.swift` and open it in Xcode, where you can run the app and its tests:
