@@ -2,9 +2,17 @@ import Testing
 
 @testable import CaptivKit
 
-private struct FakeAudioInputs: AudioInputProvider {
+private final class FakeAudioInputs: AudioInputProvider {
   var list: [AudioInput]
   var defaultID: String?
+  private let stream: AsyncStream<Void>
+  private let continuation: AsyncStream<Void>.Continuation
+
+  init(list: [AudioInput], defaultID: String?) {
+    self.list = list
+    self.defaultID = defaultID
+    (stream, continuation) = AsyncStream.makeStream()
+  }
 
   func inputs() -> [AudioInput] {
     list
@@ -12,6 +20,18 @@ private struct FakeAudioInputs: AudioInputProvider {
 
   func defaultInputID() -> String? {
     defaultID
+  }
+
+  func changes() -> AsyncStream<Void> {
+    stream
+  }
+
+  /// Changes the listed inputs and reports the change once, then ends the stream so watching returns.
+  func change(to list: [AudioInput], defaultID: String?) {
+    self.list = list
+    self.defaultID = defaultID
+    continuation.yield()
+    continuation.finish()
   }
 }
 
@@ -157,4 +177,73 @@ private let microphone = AudioInput(id: "mic", name: "MacBook Air Microphone")
     audio.sampleLevel()
   }
   #expect(audio.levels == Array(repeating: 1, count: AudioModel.levelCount))
+}
+
+@Test func watchInputsKeepsSelectedInputWhileListed() async {
+  let inputs = FakeAudioInputs(list: [microphone], defaultID: "mic")
+  let playback = RecordingAudioPlayback()
+  let audio = AudioModel(
+    inputs: inputs,
+    playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: RecordingSleepBlocker()
+  )
+  audio.refresh()
+  inputs.change(to: [microphone, card], defaultID: "card")
+  await audio.watchInputs()
+  #expect(audio.inputs == [microphone, card])
+  #expect(audio.selectedInputID == "mic")
+  #expect(playback.played == ["mic"])
+}
+
+@Test func watchInputsPlaysDefaultInputWhenSelectedOneIsRemoved() async {
+  let inputs = FakeAudioInputs(list: [microphone, card], defaultID: "card")
+  let playback = RecordingAudioPlayback()
+  let audio = AudioModel(
+    inputs: inputs,
+    playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: RecordingSleepBlocker()
+  )
+  audio.refresh()
+  inputs.change(to: [microphone], defaultID: "mic")
+  await audio.watchInputs()
+  #expect(audio.inputs == [microphone])
+  #expect(audio.selectedInputID == "mic")
+  #expect(playback.played == ["card", "mic"])
+}
+
+@Test func watchInputsStopsPlayingWhenNoInputsAreLeft() async {
+  let inputs = FakeAudioInputs(list: [card], defaultID: "card")
+  let playback = RecordingAudioPlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let audio = AudioModel(
+    inputs: inputs,
+    playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: sleepBlocker
+  )
+  audio.refresh()
+  inputs.change(to: [], defaultID: nil)
+  await audio.watchInputs()
+  #expect(audio.inputs.isEmpty)
+  #expect(audio.selectedInputID == nil)
+  #expect(playback.played == ["card", nil])
+  #expect(sleepBlocker.blocking == [true, false])
+}
+
+@Test func watchInputsPlaysDefaultInputWhenFirstOneConnects() async {
+  let inputs = FakeAudioInputs(list: [], defaultID: nil)
+  let playback = RecordingAudioPlayback()
+  let audio = AudioModel(
+    inputs: inputs,
+    playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: RecordingSleepBlocker()
+  )
+  audio.refresh()
+  inputs.change(to: [card], defaultID: "card")
+  await audio.watchInputs()
+  #expect(audio.selectedInputID == "card")
+  #expect(playback.played == [nil, "card"])
 }

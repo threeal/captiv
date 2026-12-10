@@ -16,9 +16,12 @@ public protocol AudioInputProvider {
 
   /// The ID of the system's default audio input, if there is one.
   func defaultInputID() -> String?
+
+  /// A stream that yields whenever an audio input connects or disconnects.
+  func changes() -> AsyncStream<Void>
 }
 
-/// Audio inputs given as a comma-separated list of names, each also used as its ID, with no default.
+/// Audio inputs given as a comma-separated list of names, each also used as its ID, with no default and no changes.
 public struct StaticAudioInputs: AudioInputProvider {
   private let names: [String]
 
@@ -32,5 +35,9 @@ public struct StaticAudioInputs: AudioInputProvider {
 
   public func defaultInputID() -> String? {
     nil
+  }
+
+  public func changes() -> AsyncStream<Void> {
+    AsyncStream { $0.finish() }
   }
 }
