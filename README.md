@@ -2,7 +2,7 @@
 
 A native macOS app that turns an Apple Silicon Mac into a low-latency monitor for a game console. It shows the picture and plays the sound from a USB HDMI capture card in one window, keeps the Mac awake while it runs, and adjusts brightness and color like a monitor's own controls.
 
-This project is at an early stage: so far it can only play an audio input, such as the capture card's, through the Mac's default output, showing its level and keeping the Mac awake while it plays.
+This project is at an early stage: so far it can only play an audio input, such as the capture card's, through the Mac's default output, stopping and resuming on request, showing its level and keeping the Mac awake while it plays.
 
 ## Setup
 

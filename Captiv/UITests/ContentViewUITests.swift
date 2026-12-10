@@ -23,4 +23,19 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.menuItems["MacBook Air Microphone"].click()
     XCTAssertEqual(picker.value as? String, "MacBook Air Microphone")
   }
+
+  @MainActor func testStoppingAndResumingPlayback() {
+    let app = XCUIApplication()
+    app.launchEnvironment["CAPTIV_AUDIO_INPUTS"] = "Capture Card"
+    app.launch()
+
+    let stop = app.buttons["Stop"]
+    XCTAssert(stop.waitForExistence(timeout: 5))
+    stop.click()
+
+    let play = app.buttons["Play"]
+    XCTAssert(play.waitForExistence(timeout: 5))
+    play.click()
+    XCTAssert(app.buttons["Stop"].waitForExistence(timeout: 5))
+  }
 }

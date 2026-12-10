@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app's only screen, which picks the audio input to play.
+/// The app's only screen, which picks the audio input to play and stops or resumes it.
 public struct ContentView: View {
   private let audio: AudioModel
 
@@ -14,6 +14,14 @@ public struct ContentView: View {
         Text("No capture device connected.")
       } else {
         HStack(spacing: 12) {
+          Group {
+            if audio.isPlaying {
+              Button("Stop", systemImage: "stop.fill") { audio.setPlaying(false) }
+            } else {
+              Button("Play", systemImage: "play.fill") { audio.setPlaying(true) }
+            }
+          }
+          .labelStyle(.iconOnly)
           Picker(
             "Audio input",
             selection: Binding(get: { audio.selectedInputID }, set: { audio.select($0) })

@@ -247,3 +247,81 @@ private let microphone = AudioInput(id: "mic", name: "MacBook Air Microphone")
   #expect(audio.selectedInputID == "card")
   #expect(playback.played == [nil, "card"])
 }
+
+@Test func startsPlaying() {
+  let audio = AudioModel(
+    inputs: FakeAudioInputs(list: [], defaultID: nil),
+    playback: RecordingAudioPlayback(),
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: RecordingSleepBlocker()
+  )
+  #expect(audio.isPlaying)
+}
+
+@Test func stoppingKeepsSelectedInputButStopsPlayingIt() {
+  let playback = RecordingAudioPlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let audio = AudioModel(
+    inputs: FakeAudioInputs(list: [microphone], defaultID: "mic"),
+    playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: sleepBlocker
+  )
+  audio.refresh()
+  audio.setPlaying(false)
+  #expect(!audio.isPlaying)
+  #expect(audio.selectedInputID == "mic")
+  #expect(playback.played == ["mic", nil])
+  #expect(sleepBlocker.blocking == [true, false])
+}
+
+@Test func resumingPlaysSelectedInputAgain() {
+  let playback = RecordingAudioPlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let audio = AudioModel(
+    inputs: FakeAudioInputs(list: [microphone], defaultID: "mic"),
+    playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: sleepBlocker
+  )
+  audio.refresh()
+  audio.setPlaying(false)
+  audio.setPlaying(true)
+  #expect(audio.isPlaying)
+  #expect(playback.played == ["mic", nil, "mic"])
+  #expect(sleepBlocker.blocking == [true, false, true])
+}
+
+@Test func selectingWhileStoppedDoesNotPlay() {
+  let playback = RecordingAudioPlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let audio = AudioModel(
+    inputs: FakeAudioInputs(list: [microphone, card], defaultID: "mic"),
+    playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: sleepBlocker
+  )
+  audio.refresh()
+  audio.setPlaying(false)
+  audio.select("card")
+  #expect(audio.selectedInputID == "card")
+  #expect(playback.played == ["mic", nil, nil])
+  #expect(sleepBlocker.blocking == [true, false, false])
+}
+
+@Test func watchInputsSelectsDefaultInputWithoutPlayingWhileStopped() async {
+  let inputs = FakeAudioInputs(list: [microphone, card], defaultID: "card")
+  let playback = RecordingAudioPlayback()
+  let audio = AudioModel(
+    inputs: inputs,
+    playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: RecordingSleepBlocker()
+  )
+  audio.refresh()
+  audio.setPlaying(false)
+  inputs.change(to: [microphone], defaultID: "mic")
+  await audio.watchInputs()
+  #expect(audio.selectedInputID == "mic")
+  #expect(playback.played == ["card", nil, nil])
+}
