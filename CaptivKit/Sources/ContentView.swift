@@ -13,15 +13,18 @@ public struct ContentView: View {
       if audio.inputs.isEmpty {
         Text("No capture device connected.")
       } else {
-        Picker(
-          "Audio input",
-          selection: Binding(get: { audio.selectedInputID }, set: { audio.select($0) })
-        ) {
-          ForEach(audio.inputs) { input in
-            Text(input.name).tag(Optional(input.id))
+        HStack(spacing: 12) {
+          Picker(
+            "Audio input",
+            selection: Binding(get: { audio.selectedInputID }, set: { audio.select($0) })
+          ) {
+            ForEach(audio.inputs) { input in
+              Text(input.name).tag(Optional(input.id))
+            }
           }
+          .fixedSize()
+          AudioLevelView(audio: audio)
         }
-        .fixedSize()
       }
     }
     .padding()
@@ -34,6 +37,7 @@ public struct ContentView: View {
     audio: AudioModel(
       inputs: StaticAudioInputs(list: "Capture Card,MacBook Air Microphone"),
       playback: SilentAudioPlayback(),
+      levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker()
     )
   )
