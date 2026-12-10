@@ -1,0 +1,39 @@
+import SwiftUI
+
+/// The app's only screen, which picks the audio input to play.
+public struct ContentView: View {
+  private let audio: AudioModel
+
+  public init(audio: AudioModel) {
+    self.audio = audio
+  }
+
+  public var body: some View {
+    Group {
+      if audio.inputs.isEmpty {
+        Text("No capture device connected.")
+      } else {
+        Picker(
+          "Audio input",
+          selection: Binding(get: { audio.selectedInputID }, set: { audio.select($0) })
+        ) {
+          ForEach(audio.inputs) { input in
+            Text(input.name).tag(Optional(input.id))
+          }
+        }
+        .fixedSize()
+      }
+    }
+    .padding()
+    .task { audio.refresh() }
+  }
+}
+
+#Preview {
+  ContentView(
+    audio: AudioModel(
+      inputs: StaticAudioInputs(list: "Capture Card,MacBook Air Microphone"),
+      playback: SilentAudioPlayback()
+    )
+  )
+}
