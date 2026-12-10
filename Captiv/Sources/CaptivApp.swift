@@ -19,12 +19,15 @@ private func makeAudioModel() -> AudioModel {
     return AudioModel(
       inputs: StaticAudioInputs(list: list),
       playback: SilentAudioPlayback(),
+      levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker()
     )
   }
+  let session = CaptureSession()
   return AudioModel(
     inputs: AudioInputDiscovery(),
-    playback: CaptureSession(),
+    playback: session,
+    levels: session,
     sleepBlocker: ActivitySleepBlocker()
   )
 }

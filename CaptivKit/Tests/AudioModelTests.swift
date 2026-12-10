@@ -31,6 +31,18 @@ private final class RecordingSleepBlocker: SleepBlocker {
   }
 }
 
+private final class QueuedAudioLevels: AudioLevelSource {
+  private var queue: [Float?]
+
+  init(_ queue: [Float?]) {
+    self.queue = queue
+  }
+
+  func level() -> Float? {
+    queue.removeFirst()
+  }
+}
+
 private let card = AudioInput(id: "card", name: "Capture Card")
 private let microphone = AudioInput(id: "mic", name: "MacBook Air Microphone")
 
@@ -40,6 +52,7 @@ private let microphone = AudioInput(id: "mic", name: "MacBook Air Microphone")
   let audio = AudioModel(
     inputs: FakeAudioInputs(list: [microphone, card], defaultID: "card"),
     playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
     sleepBlocker: sleepBlocker
   )
   audio.refresh()
@@ -54,6 +67,7 @@ private let microphone = AudioInput(id: "mic", name: "MacBook Air Microphone")
   let audio = AudioModel(
     inputs: FakeAudioInputs(list: [microphone, card], defaultID: "other"),
     playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
     sleepBlocker: RecordingSleepBlocker()
   )
   audio.refresh()
@@ -67,6 +81,7 @@ private let microphone = AudioInput(id: "mic", name: "MacBook Air Microphone")
   let audio = AudioModel(
     inputs: FakeAudioInputs(list: [], defaultID: nil),
     playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
     sleepBlocker: sleepBlocker
   )
   audio.refresh()
@@ -82,6 +97,7 @@ private let microphone = AudioInput(id: "mic", name: "MacBook Air Microphone")
   let audio = AudioModel(
     inputs: FakeAudioInputs(list: [microphone, card], defaultID: "mic"),
     playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
     sleepBlocker: sleepBlocker
   )
   audio.refresh()
@@ -97,10 +113,48 @@ private let microphone = AudioInput(id: "mic", name: "MacBook Air Microphone")
   let audio = AudioModel(
     inputs: FakeAudioInputs(list: [microphone], defaultID: "mic"),
     playback: playback,
+    levels: FixedAudioLevel(decibels: nil),
     sleepBlocker: sleepBlocker
   )
   audio.refresh()
   audio.select(nil)
   #expect(playback.played == ["mic", nil])
   #expect(sleepBlocker.blocking == [true, false])
+}
+
+@Test func levelsStartSilent() {
+  let audio = AudioModel(
+    inputs: FakeAudioInputs(list: [], defaultID: nil),
+    playback: RecordingAudioPlayback(),
+    levels: FixedAudioLevel(decibels: nil),
+    sleepBlocker: RecordingSleepBlocker()
+  )
+  #expect(audio.levels == Array(repeating: 0, count: AudioModel.levelCount))
+}
+
+@Test func sampleLevelScalesDecibelsBetweenSilenceAndFullScale() {
+  let audio = AudioModel(
+    inputs: FakeAudioInputs(list: [], defaultID: nil),
+    playback: RecordingAudioPlayback(),
+    levels: QueuedAudioLevels([0, -25, -50, -80, 3, nil]),
+    sleepBlocker: RecordingSleepBlocker()
+  )
+  for _ in 0..<6 {
+    audio.sampleLevel()
+  }
+  #expect(audio.levels.count == AudioModel.levelCount)
+  #expect(audio.levels.suffix(6) == [1, 0.5, 0, 0, 1, 0])
+}
+
+@Test func sampleLevelDropsOldestLevel() {
+  let audio = AudioModel(
+    inputs: FakeAudioInputs(list: [], defaultID: nil),
+    playback: RecordingAudioPlayback(),
+    levels: FixedAudioLevel(decibels: 0),
+    sleepBlocker: RecordingSleepBlocker()
+  )
+  for _ in 0..<AudioModel.levelCount {
+    audio.sampleLevel()
+  }
+  #expect(audio.levels == Array(repeating: 1, count: AudioModel.levelCount))
 }

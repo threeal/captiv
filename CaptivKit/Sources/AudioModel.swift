@@ -1,22 +1,34 @@
 import Observation
 
-/// Lists the audio inputs and plays the selected one, keeping the Mac awake while one plays.
+/// Lists the audio inputs and plays the selected one, keeping the Mac awake while one plays and tracking its recent levels.
 @Observable
 public final class AudioModel {
+  /// How many recent levels ``levels`` keeps.
+  static let levelCount = 24
+
+  /// The level, in dB, shown as silence; anything quieter is shown the same.
+  static let silentDecibels: Float = -50
+
   public private(set) var inputs: [AudioInput] = []
   public private(set) var selectedInputID: String?
 
+  /// The recent levels of the playing input, oldest first, each from 0 for silence to 1 for full scale.
+  public private(set) var levels = Array(repeating: 0.0, count: levelCount)
+
   private let provider: any AudioInputProvider
   private let playback: any AudioPlayback
+  private let levelSource: any AudioLevelSource
   private let sleepBlocker: any SleepBlocker
 
   public init(
     inputs provider: any AudioInputProvider,
     playback: any AudioPlayback,
+    levels levelSource: any AudioLevelSource,
     sleepBlocker: any SleepBlocker
   ) {
     self.provider = provider
     self.playback = playback
+    self.levelSource = levelSource
     self.sleepBlocker = sleepBlocker
   }
 
@@ -32,5 +44,12 @@ public final class AudioModel {
     selectedInputID = inputID
     playback.play(inputID: inputID)
     sleepBlocker.setBlocking(inputID != nil)
+  }
+
+  /// Reads the playing input's level now, adding it to ``levels`` and dropping the oldest.
+  public func sampleLevel() {
+    let decibels = levelSource.level() ?? Self.silentDecibels
+    let level = Double(1 - min(max(decibels / Self.silentDecibels, 0), 1))
+    levels = Array(levels.dropFirst()) + [level]
   }
 }

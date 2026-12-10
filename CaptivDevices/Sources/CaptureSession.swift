@@ -1,16 +1,17 @@
 import AVFoundation
 import CaptivKit
 
-/// Captures from a real audio input and plays it through the Mac's default output.
+/// Captures from a real audio input, plays it through the Mac's default output, and reports its level.
 ///
 /// Every change to the session runs on its own serial queue, since starting a session blocks until it's running.
-public nonisolated final class CaptureSession: AudioPlayback, @unchecked Sendable {
+public nonisolated final class CaptureSession: AudioPlayback, AudioLevelSource, @unchecked Sendable
+{
   private let session = AVCaptureSession()
+  private let preview = AVCaptureAudioPreviewOutput()
   private let queue = DispatchQueue(label: "captiv.capture-session")
   private var audioInput: AVCaptureDeviceInput?
 
   public init() {
-    let preview = AVCaptureAudioPreviewOutput()
     preview.volume = 1
     if session.canAddOutput(preview) {
       session.addOutput(preview)
@@ -21,6 +22,10 @@ public nonisolated final class CaptureSession: AudioPlayback, @unchecked Sendabl
     AVCaptureDevice.requestAccess(for: .audio) { _ in
       self.queue.async { self.switchAudioInput(to: inputID) }
     }
+  }
+
+  public func level() -> Float? {
+    preview.connections.first?.audioChannels.map(\.averagePowerLevel).max()
   }
 
   private func switchAudioInput(to inputID: String?) {

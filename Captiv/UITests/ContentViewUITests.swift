@@ -16,6 +16,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
 
     let picker = app.popUpButtons.firstMatch
     XCTAssert(picker.waitForExistence(timeout: 5))
+    XCTAssert(app.otherElements["Audio level"].exists)
     XCTAssertEqual(picker.value as? String, "Capture Card")
 
     picker.click()
