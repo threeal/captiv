@@ -33,7 +33,8 @@ public struct ContentView: View {
   ContentView(
     audio: AudioModel(
       inputs: StaticAudioInputs(list: "Capture Card,MacBook Air Microphone"),
-      playback: SilentAudioPlayback()
+      playback: SilentAudioPlayback(),
+      sleepBlocker: InertSleepBlocker()
     )
   )
 }
