@@ -28,7 +28,10 @@ public struct ContentView: View {
       }
     }
     .padding()
-    .task { audio.refresh() }
+    .task {
+      audio.refresh()
+      await audio.watchInputs()
+    }
   }
 }
 

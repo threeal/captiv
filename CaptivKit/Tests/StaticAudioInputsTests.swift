@@ -13,6 +13,11 @@ import Testing
   #expect(inputs.defaultInputID() == nil)
 }
 
+@Test func reportsNoChanges() async {
+  var changes = StaticAudioInputs(list: "Capture Card").changes().makeAsyncIterator()
+  #expect(await changes.next() == nil)
+}
+
 @Test func listsNoInputsFromEmptyList() {
   #expect(StaticAudioInputs(list: "").inputs().isEmpty)
 }

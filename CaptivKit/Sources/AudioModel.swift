@@ -35,8 +35,19 @@ public final class AudioModel {
   /// Lists the inputs again and plays the default one, or the first one when the default isn't listed.
   public func refresh() {
     inputs = provider.inputs()
-    let defaultID = provider.defaultInputID()
-    select(inputs.contains { $0.id == defaultID } ? defaultID : inputs.first?.id)
+    selectDefault()
+  }
+
+  /// Lists the inputs again each time one connects or disconnects, until the calling task is cancelled.
+  ///
+  /// The selected input keeps playing while it's still listed. Once it's gone, the default one plays instead, as in ``refresh()``.
+  public func watchInputs() async {
+    for await _ in provider.changes() {
+      inputs = provider.inputs()
+      if !inputs.contains(where: { $0.id == selectedInputID }) {
+        selectDefault()
+      }
+    }
   }
 
   /// Plays the input with the given ID and keeps the Mac awake, or stops both when it's nil.
@@ -51,5 +62,10 @@ public final class AudioModel {
     let decibels = levelSource.level() ?? Self.silentDecibels
     let level = Double(1 - min(max(decibels / Self.silentDecibels, 0), 1))
     levels = Array(levels.dropFirst()) + [level]
+  }
+
+  private func selectDefault() {
+    let defaultID = provider.defaultInputID()
+    select(inputs.contains { $0.id == defaultID } ? defaultID : inputs.first?.id)
   }
 }
