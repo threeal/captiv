@@ -1,7 +1,12 @@
 import SwiftUI
 
-/// The app's only screen, which picks the audio input to play and stops or resumes it.
+/// The app's only screen, which picks the audio input to play and stops or resumes it, or explains how to allow microphone access when it's denied.
 public struct ContentView: View {
+  /// The Microphone section of System Settings' Privacy & Security.
+  private static let microphoneSettingsURL = URL(
+    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+  )!
+
   private let audio: AudioModel
 
   public init(audio: AudioModel) {
@@ -10,7 +15,12 @@ public struct ContentView: View {
 
   public var body: some View {
     Group {
-      if audio.inputs.isEmpty {
+      if audio.hasMicrophoneAccess == false {
+        VStack(spacing: 8) {
+          Text("Captiv needs microphone access to play the capture card's audio.")
+          Link("Open Privacy & Security Settings", destination: Self.microphoneSettingsURL)
+        }
+      } else if audio.inputs.isEmpty {
         Text("No capture device connected.")
       } else {
         HStack(spacing: 12) {
@@ -37,6 +47,7 @@ public struct ContentView: View {
     }
     .padding()
     .task {
+      await audio.checkAccess()
       audio.refresh()
       await audio.watchInputs()
     }
@@ -49,7 +60,8 @@ public struct ContentView: View {
       inputs: StaticAudioInputs(list: "Capture Card,MacBook Air Microphone"),
       playback: SilentAudioPlayback(),
       levels: FixedAudioLevel(decibels: -12),
-      sleepBlocker: InertSleepBlocker()
+      sleepBlocker: InertSleepBlocker(),
+      access: FixedMicrophoneAccess(allowed: true)
     )
   )
 }
