@@ -1,0 +1,36 @@
+import Testing
+
+@testable import CaptivKit
+
+@Test func staticCaptureInputsListsNamedInputs() {
+  let inputs = StaticCaptureInputs(list: "Capture Card,MacBook Air Microphone")
+  #expect(
+    inputs.inputs() == [
+      CaptureInput(id: "Capture Card", name: "Capture Card"),
+      CaptureInput(id: "MacBook Air Microphone", name: "MacBook Air Microphone"),
+    ]
+  )
+  #expect(inputs.defaultInputID() == nil)
+}
+
+@Test func staticCaptureInputsListsNoInputsFromEmptyList() {
+  #expect(StaticCaptureInputs(list: "").inputs().isEmpty)
+}
+
+@Test func staticCaptureInputsReportNoChanges() async {
+  var changes = StaticCaptureInputs(list: "Capture Card").changes().makeAsyncIterator()
+  #expect(await changes.next() == nil)
+}
+
+@Test func silentCapturePlaybackAcceptsAnyInputs() {
+  SilentCapturePlayback().play(audioInputID: "Capture Card", videoInputID: "Capture Card")
+}
+
+@Test func blankVideoPreviewMakesAnEmptyView() {
+  #expect(BlankVideoPreview().makeView().subviews.isEmpty)
+}
+
+@Test func fixedCaptureAccessGivesItsAnswer() async {
+  #expect(await FixedCaptureAccess(allowed: true).requestAccess())
+  #expect(!(await FixedCaptureAccess(allowed: false).requestAccess()))
+}

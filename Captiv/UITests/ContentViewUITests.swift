@@ -4,9 +4,11 @@ nonisolated final class ContentViewUITests: XCTestCase {
   @MainActor func testShowsNoCaptureDeviceWithoutInputs() {
     let app = XCUIApplication()
     app.launchEnvironment["CAPTIV_AUDIO_INPUTS"] = ""
+    app.launchEnvironment["CAPTIV_VIDEO_INPUTS"] = ""
     app.launch()
 
     XCTAssert(app.staticTexts["No capture device connected."].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Stop"].exists)
   }
 
   @MainActor func testSelectingAudioInput() {
@@ -14,7 +16,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.launchEnvironment["CAPTIV_AUDIO_INPUTS"] = "Capture Card,MacBook Air Microphone"
     app.launch()
 
-    let picker = app.popUpButtons.firstMatch
+    let picker = app.popUpButtons["Audio input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
     XCTAssert(app.otherElements["Audio level"].exists)
     XCTAssertEqual(picker.value as? String, "Capture Card")
@@ -22,6 +24,21 @@ nonisolated final class ContentViewUITests: XCTestCase {
     picker.click()
     app.menuItems["MacBook Air Microphone"].click()
     XCTAssertEqual(picker.value as? String, "MacBook Air Microphone")
+  }
+
+  @MainActor func testSelectingVideoInput() {
+    let app = XCUIApplication()
+    app.launchEnvironment["CAPTIV_VIDEO_INPUTS"] = "Capture Card,FaceTime HD Camera"
+    app.launch()
+
+    let picker = app.popUpButtons["Video input"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.popUpButtons["Audio input"].exists)
+    XCTAssertEqual(picker.value as? String, "Capture Card")
+
+    picker.click()
+    app.menuItems["FaceTime HD Camera"].click()
+    XCTAssertEqual(picker.value as? String, "FaceTime HD Camera")
   }
 
   @MainActor func testStoppingAndResumingPlayback() {
@@ -46,6 +63,18 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.launch()
 
     let text = "Captiv needs microphone access to play the capture card's audio."
+    XCTAssert(app.staticTexts[text].waitForExistence(timeout: 5))
+    XCTAssert(app.links["Open Privacy & Security Settings"].exists)
+    XCTAssertFalse(app.popUpButtons.firstMatch.exists)
+  }
+
+  @MainActor func testExplainsDeniedCameraAccess() {
+    let app = XCUIApplication()
+    app.launchEnvironment["CAPTIV_VIDEO_INPUTS"] = "Capture Card"
+    app.launchEnvironment["CAPTIV_CAMERA_ACCESS"] = "denied"
+    app.launch()
+
+    let text = "Captiv needs camera access to show the capture card's picture."
     XCTAssert(app.staticTexts[text].waitForExistence(timeout: 5))
     XCTAssert(app.links["Open Privacy & Security Settings"].exists)
     XCTAssertFalse(app.popUpButtons.firstMatch.exists)
