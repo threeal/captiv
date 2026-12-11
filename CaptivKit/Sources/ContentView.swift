@@ -1,32 +1,49 @@
 import SwiftUI
 
-/// The app's only screen: a black viewer filling the window, with the controls floating near its bottom,
-/// or a message in its center when there's no input to play or microphone access is denied.
+/// The app's only screen: the video input's picture filling the window, with the controls floating near its bottom,
+/// and messages in its center when there's nothing to capture or access is denied.
 public struct ContentView: View {
+  /// The Camera section of System Settings' Privacy & Security.
+  private static let cameraSettingsURL = URL(
+    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
+  )!
+
   /// The Microphone section of System Settings' Privacy & Security.
   private static let microphoneSettingsURL = URL(
     string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
   )!
 
-  private let audio: AudioModel
+  private let model: CaptureModel
 
-  public init(audio: AudioModel) {
-    self.audio = audio
+  public init(model: CaptureModel) {
+    self.model = model
   }
 
   public var body: some View {
     ZStack {
       Color.black
         .ignoresSafeArea()
-      if audio.hasMicrophoneAccess == false {
-        VStack(spacing: 8) {
-          Text("Captiv needs microphone access to play the capture card's audio.")
-          Link("Open Privacy & Security Settings", destination: Self.microphoneSettingsURL)
+      VideoPreviewView(preview: model.preview)
+        .ignoresSafeArea()
+      VStack(spacing: 24) {
+        if model.hasCameraAccess == false {
+          AccessMessage(
+            text: "Captiv needs camera access to show the capture card's picture.",
+            settingsURL: Self.cameraSettingsURL
+          )
         }
-      } else if audio.inputs.isEmpty {
-        Text("No capture device connected.")
-      } else {
-        ControlPanel(audio: audio)
+        if model.hasMicrophoneAccess == false {
+          AccessMessage(
+            text: "Captiv needs microphone access to play the capture card's audio.",
+            settingsURL: Self.microphoneSettingsURL
+          )
+        }
+        if model.audio.inputs.isEmpty && model.video.inputs.isEmpty {
+          Text("No capture device connected.")
+        }
+      }
+      if model.canPlayAudio || model.canPlayVideo {
+        ControlPanel(model: model)
           .frame(maxHeight: .infinity, alignment: .bottom)
           .padding(.bottom, 24)
       }
@@ -34,21 +51,37 @@ public struct ContentView: View {
     .frame(minWidth: 480, minHeight: 270)
     .environment(\.colorScheme, .dark)
     .task {
-      await audio.checkAccess()
-      audio.refresh()
-      await audio.watchInputs()
+      await model.checkAccess()
+      model.refresh()
+      await model.watchInputs()
+    }
+  }
+}
+
+/// Says which access Captiv needs, with a link to where it's allowed.
+private struct AccessMessage: View {
+  let text: String
+  let settingsURL: URL
+
+  var body: some View {
+    VStack(spacing: 8) {
+      Text(text)
+      Link("Open Privacy & Security Settings", destination: settingsURL)
     }
   }
 }
 
 #Preview {
   ContentView(
-    audio: AudioModel(
-      inputs: StaticAudioInputs(list: "Capture Card,MacBook Air Microphone"),
-      playback: SilentAudioPlayback(),
+    model: CaptureModel(
+      audioInputs: StaticCaptureInputs(list: "Capture Card,MacBook Air Microphone"),
+      videoInputs: StaticCaptureInputs(list: "Capture Card,FaceTime HD Camera"),
+      playback: SilentCapturePlayback(),
+      preview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker(),
-      access: FixedMicrophoneAccess(allowed: true)
+      microphoneAccess: FixedCaptureAccess(allowed: true),
+      cameraAccess: FixedCaptureAccess(allowed: true)
     )
   )
 }

@@ -1,0 +1,212 @@
+import Testing
+
+@testable import CaptivKit
+
+private func makeModel(
+  audioInputs: FakeCaptureInputs = FakeCaptureInputs(list: [microphone], defaultID: "mic"),
+  videoInputs: FakeCaptureInputs = FakeCaptureInputs(list: [camera], defaultID: "cam"),
+  playback: RecordingCapturePlayback = RecordingCapturePlayback(),
+  levels: any AudioLevelSource = FixedAudioLevel(decibels: nil),
+  sleepBlocker: RecordingSleepBlocker = RecordingSleepBlocker(),
+  microphoneAccess: FakeCaptureAccess = FakeCaptureAccess(allowed: true),
+  cameraAccess: FakeCaptureAccess = FakeCaptureAccess(allowed: true)
+) -> CaptureModel {
+  CaptureModel(
+    audioInputs: audioInputs,
+    videoInputs: videoInputs,
+    playback: playback,
+    preview: BlankVideoPreview(),
+    levels: levels,
+    sleepBlocker: sleepBlocker,
+    microphoneAccess: microphoneAccess,
+    cameraAccess: cameraAccess
+  )
+}
+
+@Test func refreshPlaysDefaultAudioAndVideoInputsTogether() async {
+  let playback = RecordingCapturePlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let model = makeModel(playback: playback, sleepBlocker: sleepBlocker)
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.audio.selectedID == "mic")
+  #expect(model.video.selectedID == "cam")
+  #expect(playback.played == [Played(audio: "mic", video: "cam")])
+  #expect(sleepBlocker.blocking == [true])
+}
+
+@Test func refreshPlaysNothingWithoutInputs() async {
+  let playback = RecordingCapturePlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let model = makeModel(
+    audioInputs: FakeCaptureInputs(list: [], defaultID: nil),
+    videoInputs: FakeCaptureInputs(list: [], defaultID: nil),
+    playback: playback,
+    sleepBlocker: sleepBlocker
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(playback.played.isEmpty)
+  #expect(sleepBlocker.blocking.isEmpty)
+}
+
+@Test func selectingAnotherInputPlaysIt() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [camera, card], defaultID: "cam"),
+    playback: playback
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.video.select("card")
+  #expect(
+    playback.played == [Played(audio: "mic", video: "cam"), Played(audio: "mic", video: "card")])
+}
+
+@Test func selectingPlayingInputAgainDoesNotRestartIt() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(playback: playback)
+  await model.checkAccess()
+  model.refresh()
+  model.audio.select("mic")
+  #expect(playback.played == [Played(audio: "mic", video: "cam")])
+}
+
+@Test func playingOnlyVideoKeepsTheMacAwake() async {
+  let playback = RecordingCapturePlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let model = makeModel(playback: playback, sleepBlocker: sleepBlocker)
+  await model.checkAccess()
+  model.refresh()
+  model.audio.select(nil)
+  #expect(playback.played.last == Played(audio: nil, video: "cam"))
+  #expect(sleepBlocker.blocking == [true, true])
+}
+
+@Test func startsPlaying() {
+  #expect(makeModel().isPlaying)
+}
+
+@Test func stoppingKeepsSelectedInputsButStopsPlayingThem() async {
+  let playback = RecordingCapturePlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let model = makeModel(playback: playback, sleepBlocker: sleepBlocker)
+  await model.checkAccess()
+  model.refresh()
+  model.setPlaying(false)
+  #expect(!model.isPlaying)
+  #expect(model.audio.selectedID == "mic")
+  #expect(model.video.selectedID == "cam")
+  #expect(playback.played.last == Played(audio: nil, video: nil))
+  #expect(sleepBlocker.blocking == [true, false])
+}
+
+@Test func resumingPlaysSelectedInputsAgain() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(playback: playback)
+  await model.checkAccess()
+  model.refresh()
+  model.setPlaying(false)
+  model.setPlaying(true)
+  #expect(model.isPlaying)
+  #expect(playback.played.last == Played(audio: "mic", video: "cam"))
+}
+
+@Test func selectingWhileStoppedDoesNotPlay() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    audioInputs: FakeCaptureInputs(list: [microphone, card], defaultID: "mic"),
+    playback: playback
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.setPlaying(false)
+  model.audio.select("card")
+  #expect(model.audio.selectedID == "card")
+  #expect(playback.played.count == 2)
+}
+
+@Test func watchInputsPlaysDefaultInputWhenSelectedOneIsRemoved() async {
+  let audioInputs = FakeCaptureInputs(list: [microphone, card], defaultID: "card")
+  let videoInputs = FakeCaptureInputs(list: [camera], defaultID: "cam")
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(audioInputs: audioInputs, videoInputs: videoInputs, playback: playback)
+  await model.checkAccess()
+  model.refresh()
+  audioInputs.change(to: [microphone], defaultID: "mic")
+  videoInputs.finish()
+  await model.watchInputs()
+  #expect(
+    playback.played == [Played(audio: "card", video: "cam"), Played(audio: "mic", video: "cam")])
+}
+
+@Test func nothingPlaysBeforeAccessIsChecked() {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(playback: playback)
+  model.refresh()
+  #expect(model.hasMicrophoneAccess == nil)
+  #expect(model.hasCameraAccess == nil)
+  #expect(playback.played.isEmpty)
+}
+
+@Test func deniedMicrophoneAccessPlaysOnlyVideo() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(playback: playback, microphoneAccess: FakeCaptureAccess(allowed: false))
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.hasMicrophoneAccess == false)
+  #expect(!model.canPlayAudio)
+  #expect(model.canPlayVideo)
+  #expect(playback.played == [Played(audio: nil, video: "cam")])
+}
+
+@Test func deniedCameraAccessPlaysOnlyAudio() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(playback: playback, cameraAccess: FakeCaptureAccess(allowed: false))
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.hasCameraAccess == false)
+  #expect(model.canPlayAudio)
+  #expect(!model.canPlayVideo)
+  #expect(playback.played == [Played(audio: "mic", video: nil)])
+}
+
+@Test func cannotPlayAKindWithoutInputs() async {
+  let model = makeModel(videoInputs: FakeCaptureInputs(list: [], defaultID: nil))
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.canPlayAudio)
+  #expect(!model.canPlayVideo)
+}
+
+@Test func allowingAccessLaterPlaysSelectedInputs() async {
+  let playback = RecordingCapturePlayback()
+  let microphoneAccess = FakeCaptureAccess(allowed: false)
+  let model = makeModel(playback: playback, microphoneAccess: microphoneAccess)
+  await model.checkAccess()
+  model.refresh()
+  microphoneAccess.allowed = true
+  await model.checkAccess()
+  #expect(playback.played.last == Played(audio: "mic", video: "cam"))
+}
+
+@Test func levelsStartSilent() {
+  #expect(makeModel().levels == Array(repeating: 0, count: CaptureModel.levelCount))
+}
+
+@Test func sampleLevelScalesDecibelsBetweenSilenceAndFullScale() {
+  let model = makeModel(levels: QueuedAudioLevels([0, -25, -50, -80, 3, nil]))
+  for _ in 0..<6 {
+    model.sampleLevel()
+  }
+  #expect(model.levels.count == CaptureModel.levelCount)
+  #expect(model.levels.suffix(6) == [1, 0.5, 0, 0, 1, 0])
+}
+
+@Test func sampleLevelDropsOldestLevel() {
+  let model = makeModel(levels: FixedAudioLevel(decibels: 0))
+  for _ in 0..<CaptureModel.levelCount {
+    model.sampleLevel()
+  }
+  #expect(model.levels == Array(repeating: 1, count: CaptureModel.levelCount))
+}

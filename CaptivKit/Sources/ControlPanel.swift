@@ -1,33 +1,46 @@
 import SwiftUI
 
-/// The floating panel over the viewer, holding the play/stop button, the input picker, and the level meter.
+/// The floating panel over the viewer, holding the play/stop button, a picker for each kind of input that can play, and the audio level meter.
 struct ControlPanel: View {
-  let audio: AudioModel
+  let model: CaptureModel
 
   var body: some View {
     HStack(spacing: 12) {
       Group {
-        if audio.isPlaying {
-          Button("Stop", systemImage: "stop.fill") { audio.setPlaying(false) }
+        if model.isPlaying {
+          Button("Stop", systemImage: "stop.fill") { model.setPlaying(false) }
         } else {
-          Button("Play", systemImage: "play.fill") { audio.setPlaying(true) }
+          Button("Play", systemImage: "play.fill") { model.setPlaying(true) }
         }
       }
       .labelStyle(.iconOnly)
-      Picker(
-        "Audio input",
-        selection: Binding(get: { audio.selectedInputID }, set: { audio.select($0) })
-      ) {
-        ForEach(audio.inputs) { input in
-          Text(input.name).tag(Optional(input.id))
-        }
+      if model.canPlayVideo {
+        InputPicker(title: "Video input", selection: model.video)
       }
-      .labelsHidden()
-      .fixedSize()
-      AudioLevelView(audio: audio)
+      if model.canPlayAudio {
+        InputPicker(title: "Audio input", selection: model.audio)
+        AudioLevelView(model: model)
+      }
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
     .glassEffect(in: .capsule)
+  }
+}
+
+/// A compact picker of one kind of input, labeled only for VoiceOver.
+private struct InputPicker: View {
+  let title: String
+  let selection: InputSelection
+
+  var body: some View {
+    Picker(title, selection: Binding(get: { selection.selectedID }, set: { selection.select($0) }))
+    {
+      ForEach(selection.inputs) { input in
+        Text(input.name).tag(Optional(input.id))
+      }
+    }
+    .labelsHidden()
+    .fixedSize()
   }
 }

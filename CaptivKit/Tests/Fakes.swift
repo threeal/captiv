@@ -1,0 +1,88 @@
+@testable import CaptivKit
+
+final class FakeCaptureInputs: CaptureInputProvider {
+  var list: [CaptureInput]
+  var defaultID: String?
+  private let stream: AsyncStream<Void>
+  private let continuation: AsyncStream<Void>.Continuation
+
+  init(list: [CaptureInput], defaultID: String?) {
+    self.list = list
+    self.defaultID = defaultID
+    (stream, continuation) = AsyncStream.makeStream()
+  }
+
+  func inputs() -> [CaptureInput] {
+    list
+  }
+
+  func defaultInputID() -> String? {
+    defaultID
+  }
+
+  func changes() -> AsyncStream<Void> {
+    stream
+  }
+
+  /// Changes the listed inputs and reports the change once, then ends the stream so watching returns.
+  func change(to list: [CaptureInput], defaultID: String?) {
+    self.list = list
+    self.defaultID = defaultID
+    continuation.yield()
+    continuation.finish()
+  }
+
+  /// Ends the stream without any change, so watching returns.
+  func finish() {
+    continuation.finish()
+  }
+}
+
+struct Played: Equatable {
+  var audio: String?
+  var video: String?
+}
+
+final class RecordingCapturePlayback: CapturePlayback {
+  private(set) var played: [Played] = []
+
+  func play(audioInputID: String?, videoInputID: String?) {
+    played.append(Played(audio: audioInputID, video: videoInputID))
+  }
+}
+
+final class RecordingSleepBlocker: SleepBlocker {
+  private(set) var blocking: [Bool] = []
+
+  func setBlocking(_ blocking: Bool) {
+    self.blocking.append(blocking)
+  }
+}
+
+final class QueuedAudioLevels: AudioLevelSource {
+  private var queue: [Float?]
+
+  init(_ queue: [Float?]) {
+    self.queue = queue
+  }
+
+  func level() -> Float? {
+    queue.removeFirst()
+  }
+}
+
+final class FakeCaptureAccess: CaptureAccess {
+  var allowed: Bool
+
+  init(allowed: Bool) {
+    self.allowed = allowed
+  }
+
+  func requestAccess() async -> Bool {
+    allowed
+  }
+}
+
+let card = CaptureInput(id: "card", name: "Capture Card")
+let microphone = CaptureInput(id: "mic", name: "MacBook Air Microphone")
+let camera = CaptureInput(id: "cam", name: "FaceTime HD Camera")

@@ -4,11 +4,11 @@ import SwiftUI
 
 @main
 struct CaptivApp: App {
-  @State private var audio = makeAudioModel()
+  @State private var model = makeCaptureModel()
 
   var body: some Scene {
     WindowGroup {
-      ContentView(audio: audio)
+      ContentView(model: model)
     }
     .windowStyle(.hiddenTitleBar)
     .windowBackgroundDragBehavior(.enabled)
@@ -16,25 +16,35 @@ struct CaptivApp: App {
   }
 }
 
-/// Plays the Mac's real audio inputs and keeps it awake, unless the UI tests list fake inputs in `CAPTIV_AUDIO_INPUTS`,
-/// with microphone access allowed unless `CAPTIV_MICROPHONE_ACCESS` is `denied`.
-private func makeAudioModel() -> AudioModel {
+/// Captures from the Mac's real inputs and keeps it awake, unless the UI tests list fake inputs in
+/// `CAPTIV_AUDIO_INPUTS` or `CAPTIV_VIDEO_INPUTS`, with access allowed unless `CAPTIV_MICROPHONE_ACCESS`
+/// or `CAPTIV_CAMERA_ACCESS` is `denied`.
+private func makeCaptureModel() -> CaptureModel {
   let environment = ProcessInfo.processInfo.environment
-  if let list = environment["CAPTIV_AUDIO_INPUTS"] {
-    return AudioModel(
-      inputs: StaticAudioInputs(list: list),
-      playback: SilentAudioPlayback(),
+  let audioList = environment["CAPTIV_AUDIO_INPUTS"]
+  let videoList = environment["CAPTIV_VIDEO_INPUTS"]
+  if audioList != nil || videoList != nil {
+    return CaptureModel(
+      audioInputs: StaticCaptureInputs(list: audioList ?? ""),
+      videoInputs: StaticCaptureInputs(list: videoList ?? ""),
+      playback: SilentCapturePlayback(),
+      preview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker(),
-      access: FixedMicrophoneAccess(allowed: environment["CAPTIV_MICROPHONE_ACCESS"] != "denied")
+      microphoneAccess: FixedCaptureAccess(
+        allowed: environment["CAPTIV_MICROPHONE_ACCESS"] != "denied"),
+      cameraAccess: FixedCaptureAccess(allowed: environment["CAPTIV_CAMERA_ACCESS"] != "denied")
     )
   }
   let session = CaptureSession()
-  return AudioModel(
-    inputs: AudioInputDiscovery(),
+  return CaptureModel(
+    audioInputs: CaptureInputDiscovery.audio,
+    videoInputs: CaptureInputDiscovery.video,
     playback: session,
+    preview: session,
     levels: session,
     sleepBlocker: ActivitySleepBlocker(),
-    access: SystemMicrophoneAccess()
+    microphoneAccess: SystemCaptureAccess.microphone,
+    cameraAccess: SystemCaptureAccess.camera
   )
 }

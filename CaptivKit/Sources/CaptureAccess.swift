@@ -1,11 +1,11 @@
-/// Asks whether Captiv may capture audio, which macOS treats as microphone access for any audio input.
-public protocol MicrophoneAccess {
+/// Asks whether Captiv may capture one kind of input, which macOS treats as camera access for video and microphone access for audio.
+public protocol CaptureAccess {
   /// Asks the user for access the first time, and afterwards returns whether it's allowed without asking again.
   func requestAccess() async -> Bool
 }
 
 /// Always gives the same answer, without asking anyone.
-public struct FixedMicrophoneAccess: MicrophoneAccess {
+public struct FixedCaptureAccess: CaptureAccess {
   private let allowed: Bool
 
   public init(allowed: Bool) {

@@ -22,6 +22,7 @@ let project = Project(
         "CFBundleShortVersionString": "$(MARKETING_VERSION)",
         "CFBundleVersion": "$(MARKETING_VERSION)",
         "LSApplicationCategoryType": "public.app-category.games",
+        "NSCameraUsageDescription": "Captiv shows the capture card's picture.",
         "NSMicrophoneUsageDescription": "Captiv plays the capture card's audio through your Mac.",
       ]),
       buildableFolders: ["Captiv/Resources", "Captiv/Sources"],
@@ -29,6 +30,7 @@ let project = Project(
       settings: .settings(base: [
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT": "YES",
+        "ENABLE_RESOURCE_ACCESS_CAMERA": "YES",
         "MARKETING_VERSION": "0.1.0",
       ])
     ),
