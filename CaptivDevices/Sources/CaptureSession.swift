@@ -19,9 +19,7 @@ public nonisolated final class CaptureSession: AudioPlayback, AudioLevelSource, 
   }
 
   public func play(inputID: String?) {
-    AVCaptureDevice.requestAccess(for: .audio) { _ in
-      self.queue.async { self.switchAudioInput(to: inputID) }
-    }
+    queue.async { self.switchAudioInput(to: inputID) }
   }
 
   public func level() -> Float? {

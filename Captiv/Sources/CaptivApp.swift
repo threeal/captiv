@@ -13,14 +13,17 @@ struct CaptivApp: App {
   }
 }
 
-/// Plays the Mac's real audio inputs and keeps it awake, unless the UI tests list fake inputs in `CAPTIV_AUDIO_INPUTS`.
+/// Plays the Mac's real audio inputs and keeps it awake, unless the UI tests list fake inputs in `CAPTIV_AUDIO_INPUTS`,
+/// with microphone access allowed unless `CAPTIV_MICROPHONE_ACCESS` is `denied`.
 private func makeAudioModel() -> AudioModel {
-  if let list = ProcessInfo.processInfo.environment["CAPTIV_AUDIO_INPUTS"] {
+  let environment = ProcessInfo.processInfo.environment
+  if let list = environment["CAPTIV_AUDIO_INPUTS"] {
     return AudioModel(
       inputs: StaticAudioInputs(list: list),
       playback: SilentAudioPlayback(),
       levels: FixedAudioLevel(decibels: -12),
-      sleepBlocker: InertSleepBlocker()
+      sleepBlocker: InertSleepBlocker(),
+      access: FixedMicrophoneAccess(allowed: environment["CAPTIV_MICROPHONE_ACCESS"] != "denied")
     )
   }
   let session = CaptureSession()
@@ -28,6 +31,7 @@ private func makeAudioModel() -> AudioModel {
     inputs: AudioInputDiscovery(),
     playback: session,
     levels: session,
-    sleepBlocker: ActivitySleepBlocker()
+    sleepBlocker: ActivitySleepBlocker(),
+    access: SystemMicrophoneAccess()
   )
 }

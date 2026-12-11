@@ -38,4 +38,16 @@ nonisolated final class ContentViewUITests: XCTestCase {
     play.click()
     XCTAssert(app.buttons["Stop"].waitForExistence(timeout: 5))
   }
+
+  @MainActor func testExplainsDeniedMicrophoneAccess() {
+    let app = XCUIApplication()
+    app.launchEnvironment["CAPTIV_AUDIO_INPUTS"] = "Capture Card"
+    app.launchEnvironment["CAPTIV_MICROPHONE_ACCESS"] = "denied"
+    app.launch()
+
+    let text = "Captiv needs microphone access to play the capture card's audio."
+    XCTAssert(app.staticTexts[text].waitForExistence(timeout: 5))
+    XCTAssert(app.links["Open Privacy & Security Settings"].exists)
+    XCTAssertFalse(app.popUpButtons.firstMatch.exists)
+  }
 }
