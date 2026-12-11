@@ -10,6 +10,9 @@ struct CaptivApp: App {
     WindowGroup {
       ContentView(audio: audio)
     }
+    .windowStyle(.hiddenTitleBar)
+    .windowBackgroundDragBehavior(.enabled)
+    .defaultSize(width: 960, height: 540)
   }
 }
 

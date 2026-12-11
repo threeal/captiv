@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The app's only screen, which picks the audio input to play and stops or resumes it, or explains how to allow microphone access when it's denied.
+/// The app's only screen: a black viewer filling the window, with the controls floating near its bottom,
+/// or a message in its center when there's no input to play or microphone access is denied.
 public struct ContentView: View {
   /// The Microphone section of System Settings' Privacy & Security.
   private static let microphoneSettingsURL = URL(
@@ -14,7 +15,9 @@ public struct ContentView: View {
   }
 
   public var body: some View {
-    Group {
+    ZStack {
+      Color.black
+        .ignoresSafeArea()
       if audio.hasMicrophoneAccess == false {
         VStack(spacing: 8) {
           Text("Captiv needs microphone access to play the capture card's audio.")
@@ -23,29 +26,13 @@ public struct ContentView: View {
       } else if audio.inputs.isEmpty {
         Text("No capture device connected.")
       } else {
-        HStack(spacing: 12) {
-          Group {
-            if audio.isPlaying {
-              Button("Stop", systemImage: "stop.fill") { audio.setPlaying(false) }
-            } else {
-              Button("Play", systemImage: "play.fill") { audio.setPlaying(true) }
-            }
-          }
-          .labelStyle(.iconOnly)
-          Picker(
-            "Audio input",
-            selection: Binding(get: { audio.selectedInputID }, set: { audio.select($0) })
-          ) {
-            ForEach(audio.inputs) { input in
-              Text(input.name).tag(Optional(input.id))
-            }
-          }
-          .fixedSize()
-          AudioLevelView(audio: audio)
-        }
+        ControlPanel(audio: audio)
+          .frame(maxHeight: .infinity, alignment: .bottom)
+          .padding(.bottom, 24)
       }
     }
-    .padding()
+    .frame(minWidth: 480, minHeight: 270)
+    .environment(\.colorScheme, .dark)
     .task {
       await audio.checkAccess()
       audio.refresh()
