@@ -4,10 +4,13 @@ import Observation
 @Observable
 public final class InputSelection {
   public private(set) var inputs: [CaptureInput] = []
-  /// The selected input's ID, or nil when none is, either because the user chose none or because there's none to pick.
-  public private(set) var selectedID: String?
 
-  /// Called after the selection changes through ``select(_:)`` or ``watch()``, so the owner can update playback.
+  /// The selected input, which stays selected while it's disconnected, or nil when none is, either because the user
+  /// chose none or because there was none to pick.
+  private var selectedInput: CaptureInput?
+
+  /// Called after the selection changes through ``select(_:)``, or after the inputs change while ``watch()`` runs,
+  /// so the owner can update playback.
   @ObservationIgnored var onChange: () -> Void = {}
 
   /// Whether the user chose no input, which stays chosen while inputs connect and disconnect.
@@ -19,6 +22,29 @@ public final class InputSelection {
     self.provider = provider
   }
 
+  /// The selected input's ID, whether it's connected or not.
+  public var selectedID: String? {
+    selectedInput?.id
+  }
+
+  /// The selected input's ID while it's connected, or nil while it's disconnected or none is selected.
+  public var availableID: String? {
+    missingInput == nil ? selectedInput?.id : nil
+  }
+
+  /// The selected input while it's disconnected, waiting for it to connect again.
+  public var missingInput: CaptureInput? {
+    guard let selectedInput, !inputs.contains(where: { $0.id == selectedInput.id }) else {
+      return nil
+    }
+    return selectedInput
+  }
+
+  /// The inputs to show in a picker: the listed ones, then the selected one while it's disconnected.
+  public var pickableInputs: [CaptureInput] {
+    inputs + (missingInput.map { [$0] } ?? [])
+  }
+
   /// Lists the inputs again and selects the default one, or the first one when the default isn't listed, without calling ``onChange``.
   func refresh() {
     inputs = provider.inputs()
@@ -28,27 +54,30 @@ public final class InputSelection {
 
   /// Lists the inputs again each time one connects or disconnects, until the calling task is cancelled.
   ///
-  /// The selected input stays selected while it's still listed, and so does no input when the user chose none.
-  /// Once the selected input is gone, or the first one connects, the default one is selected instead, as in ``refresh()``.
+  /// The selected input stays selected when it disconnects, becoming available again once it reconnects, and so does no
+  /// input when the user chose none. Only when nothing was selected because there was nothing to pick does the default
+  /// one get selected, as in ``refresh()``.
   func watch() async {
     for await _ in provider.changes() {
       inputs = provider.inputs()
-      if !choseNone && !inputs.contains(where: { $0.id == selectedID }) {
+      if selectedInput == nil && !choseNone {
         selectDefault()
-        onChange()
       }
+      onChange()
     }
   }
 
   /// Selects the input with the given ID, or none when it's nil.
   public func select(_ inputID: String?) {
-    selectedID = inputID
+    if inputID != selectedID {
+      selectedInput = inputs.first { $0.id == inputID }
+    }
     choseNone = inputID == nil
     onChange()
   }
 
   private func selectDefault() {
     let defaultID = provider.defaultInputID()
-    selectedID = inputs.contains { $0.id == defaultID } ? defaultID : inputs.first?.id
+    selectedInput = inputs.first { $0.id == defaultID } ?? inputs.first
   }
 }

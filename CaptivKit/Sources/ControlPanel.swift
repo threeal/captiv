@@ -45,7 +45,7 @@ struct ControlPanel: View {
     if model.canPlayVideo {
       HStack(spacing: 6) {
         InputPicker(title: "Video input", selection: model.video)
-        if model.video.selectedID != nil {
+        if model.video.availableID != nil {
           VideoModePicker(model: model)
         }
       }
@@ -63,6 +63,8 @@ struct ControlPanel: View {
 }
 
 /// A compact picker of one kind of input, or none, labeled only for VoiceOver.
+///
+/// While the selected input is disconnected, it stays listed last as a disabled entry, showing which one it waits for.
 private struct InputPicker: View {
   let title: String
   let selection: InputSelection
@@ -72,8 +74,10 @@ private struct InputPicker: View {
     {
       Text("None").tag(String?.none)
       Divider()
-      ForEach(selection.inputs) { input in
-        Text(input.name).tag(Optional(input.id))
+      ForEach(selection.pickableInputs) { input in
+        Text(input.name)
+          .tag(Optional(input.id))
+          .selectionDisabled(input.id == selection.missingInput?.id)
       }
     }
     .labelsHidden()

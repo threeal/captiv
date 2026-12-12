@@ -141,7 +141,7 @@ private func makeModel(
   #expect(playback.played.count == 2)
 }
 
-@Test func watchInputsPlaysDefaultInputWhenSelectedOneIsRemoved() async {
+@Test func disconnectedInputStopsAndResumesWhenItReconnects() async {
   let audioInputs = FakeCaptureInputs(list: [microphone, card], defaultID: "card")
   let videoInputs = FakeCaptureInputs(list: [camera], defaultID: "cam")
   let playback = RecordingCapturePlayback()
@@ -151,10 +151,37 @@ private func makeModel(
   audioInputs.change(to: [microphone], defaultID: "mic")
   videoInputs.finish()
   await model.watchInputs()
-  #expect(
-    playback.played == [Played(audio: "card", video: "cam"), Played(audio: "mic", video: "cam")])
+  #expect(playback.played.last == Played(audio: nil, video: "cam"))
+  audioInputs.change(to: [microphone, card], defaultID: "card")
+  videoInputs.finish()
+  await model.watchInputs()
+  #expect(playback.played.last == Played(audio: "card", video: "cam"))
 }
 
+@Test func disconnectedVideoInputResumesInChosenMode() async {
+  let audioInputs = FakeCaptureInputs(list: [microphone], defaultID: "mic")
+  let videoInputs = FakeCaptureInputs(list: [card], defaultID: "card")
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    audioInputs: audioInputs,
+    videoInputs: videoInputs,
+    videoModes: FakeVideoModes(modes: ["card": [fast, slow]], active: ["card": "slow"]),
+    playback: playback
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.selectVideoMode("fast")
+  videoInputs.change(to: [], defaultID: nil)
+  audioInputs.finish()
+  await model.watchInputs()
+  #expect(model.canPlayVideo)
+  #expect(playback.played.last == Played(audio: "mic", video: nil))
+  videoInputs.change(to: [card], defaultID: "card")
+  audioInputs.finish()
+  await model.watchInputs()
+  #expect(model.selectedVideoModeID == "fast")
+  #expect(playback.played.last == Played(audio: "mic", video: "card", mode: "fast"))
+}
 @Test func nothingPlaysBeforeAccessIsChecked() {
   let playback = RecordingCapturePlayback()
   let model = makeModel(playback: playback)
@@ -314,4 +341,17 @@ private let cardAndCameraModes = FakeVideoModes(
   await model.checkAccess()
   model.refresh()
   #expect(playback.played == [Played(audio: "mic", video: nil)])
+}
+
+@Test func canStillPlayAudioWhileOnlyAudioInputIsDisconnected() async {
+  let audioInputs = FakeCaptureInputs(list: [card], defaultID: "card")
+  let videoInputs = FakeCaptureInputs(list: [camera], defaultID: "cam")
+  let model = makeModel(audioInputs: audioInputs, videoInputs: videoInputs)
+  await model.checkAccess()
+  model.refresh()
+  audioInputs.change(to: [], defaultID: nil)
+  videoInputs.finish()
+  await model.watchInputs()
+  #expect(model.canPlayAudio)
+  #expect(model.audio.missingInput == card)
 }

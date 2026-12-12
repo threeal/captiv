@@ -42,14 +42,14 @@ public final class CaptureModel {
   /// The recent levels of the playing audio input, oldest first, each from 0 for silence to 1 for full scale.
   public private(set) var levels = Array(repeating: 0.0, count: levelCount)
 
-  /// Whether there's an audio input to pick, with microphone access not denied.
+  /// Whether there's an audio input to pick or one selected, with microphone access not denied.
   public var canPlayAudio: Bool {
-    hasMicrophoneAccess != false && !audio.inputs.isEmpty
+    hasMicrophoneAccess != false && (!audio.inputs.isEmpty || audio.selectedID != nil)
   }
 
-  /// Whether there's a video input to pick, with camera access not denied.
+  /// Whether there's a video input to pick or one selected, with camera access not denied.
   public var canPlayVideo: Bool {
-    hasCameraAccess != false && !video.inputs.isEmpty
+    hasCameraAccess != false && (!video.inputs.isEmpty || video.selectedID != nil)
   }
 
   @ObservationIgnored private var playing = PlayingInputs()
@@ -139,8 +139,8 @@ public final class CaptureModel {
   private func updatePlayback() {
     var next = PlayingInputs()
     if isPlaying {
-      next.audioID = hasMicrophoneAccess == true ? audio.selectedID : nil
-      next.videoID = hasCameraAccess == true ? video.selectedID : nil
+      next.audioID = hasMicrophoneAccess == true ? audio.availableID : nil
+      next.videoID = hasCameraAccess == true ? video.availableID : nil
       next.videoModeID = next.videoID != nil ? selectedVideoModeID : nil
     }
     guard next != playing else { return }

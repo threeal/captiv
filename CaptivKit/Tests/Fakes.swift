@@ -3,8 +3,9 @@
 final class FakeCaptureInputs: CaptureInputProvider {
   var list: [CaptureInput]
   var defaultID: String?
-  private let stream: AsyncStream<Void>
-  private let continuation: AsyncStream<Void>.Continuation
+  private var stream: AsyncStream<Void>
+  private var continuation: AsyncStream<Void>.Continuation
+  private var isFinished = false
 
   init(list: [CaptureInput], defaultID: String?) {
     self.list = list
@@ -25,16 +26,27 @@ final class FakeCaptureInputs: CaptureInputProvider {
   }
 
   /// Changes the listed inputs and reports the change once, then ends the stream so watching returns.
+  /// A later change starts a new stream, so watching again sees it.
   func change(to list: [CaptureInput], defaultID: String?) {
+    renewIfFinished()
     self.list = list
     self.defaultID = defaultID
     continuation.yield()
-    continuation.finish()
+    finish()
   }
 
   /// Ends the stream without any change, so watching returns.
   func finish() {
+    renewIfFinished()
     continuation.finish()
+    isFinished = true
+  }
+
+  private func renewIfFinished() {
+    if isFinished {
+      (stream, continuation) = AsyncStream.makeStream()
+      isFinished = false
+    }
   }
 }
 
