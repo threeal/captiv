@@ -28,7 +28,7 @@ struct ControlPanel: View {
   }
 }
 
-/// A compact picker of one kind of input, labeled only for VoiceOver.
+/// A compact picker of one kind of input, or none, labeled only for VoiceOver.
 private struct InputPicker: View {
   let title: String
   let selection: InputSelection
@@ -36,6 +36,8 @@ private struct InputPicker: View {
   var body: some View {
     Picker(title, selection: Binding(get: { selection.selectedID }, set: { selection.select($0) }))
     {
+      Text("None").tag(String?.none)
+      Divider()
       ForEach(selection.inputs) { input in
         Text(input.name).tag(Optional(input.id))
       }

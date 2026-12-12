@@ -83,6 +83,19 @@ private func makeModel(
   #expect(sleepBlocker.blocking == [true, true])
 }
 
+@Test func choosingNoneForBothStopsEverything() async {
+  let playback = RecordingCapturePlayback()
+  let sleepBlocker = RecordingSleepBlocker()
+  let model = makeModel(playback: playback, sleepBlocker: sleepBlocker)
+  await model.checkAccess()
+  model.refresh()
+  model.audio.select(nil)
+  model.video.select(nil)
+  #expect(model.isPlaying)
+  #expect(playback.played.last == Played(audio: nil, video: nil))
+  #expect(sleepBlocker.blocking == [true, true, false])
+}
+
 @Test func startsPlaying() {
   #expect(makeModel().isPlaying)
 }
