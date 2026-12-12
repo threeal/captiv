@@ -50,28 +50,56 @@ private func makeSelection(_ inputs: FakeCaptureInputs) -> (InputSelection, () -
   await selection.watch()
   #expect(selection.inputs == [microphone, card])
   #expect(selection.selectedID == "mic")
-  #expect(changes() == 0)
+  #expect(selection.availableID == "mic")
+  #expect(changes() == 1)
 }
 
-@Test func watchSelectsDefaultInputWhenSelectedOneIsRemoved() async {
+@Test func watchKeepsSelectedInputWhenItDisconnects() async {
   let inputs = FakeCaptureInputs(list: [microphone, card], defaultID: "card")
   let (selection, changes) = makeSelection(inputs)
   selection.refresh()
   inputs.change(to: [microphone], defaultID: "mic")
   await selection.watch()
-  #expect(selection.selectedID == "mic")
+  #expect(selection.selectedID == "card")
+  #expect(selection.availableID == nil)
+  #expect(selection.missingInput == card)
+  #expect(selection.pickableInputs == [microphone, card])
   #expect(changes() == 1)
 }
 
-@Test func watchSelectsNothingWhenNoInputsAreLeft() async {
+@Test func watchMakesSelectedInputAvailableWhenItReconnects() async {
+  let inputs = FakeCaptureInputs(list: [microphone, card], defaultID: "card")
+  let (selection, _) = makeSelection(inputs)
+  selection.refresh()
+  inputs.change(to: [microphone], defaultID: "mic")
+  await selection.watch()
+  inputs.change(to: [microphone, card], defaultID: "card")
+  await selection.watch()
+  #expect(selection.availableID == "card")
+  #expect(selection.missingInput == nil)
+  #expect(selection.pickableInputs == [microphone, card])
+}
+
+@Test func selectingAnotherInputStopsWaitingForDisconnectedOne() async {
+  let inputs = FakeCaptureInputs(list: [microphone, card], defaultID: "card")
+  let (selection, _) = makeSelection(inputs)
+  selection.refresh()
+  inputs.change(to: [microphone], defaultID: "mic")
+  await selection.watch()
+  selection.select("mic")
+  #expect(selection.availableID == "mic")
+  #expect(selection.missingInput == nil)
+}
+
+@Test func watchKeepsSelectedInputWhenNoInputsAreLeft() async {
   let inputs = FakeCaptureInputs(list: [card], defaultID: "card")
-  let (selection, changes) = makeSelection(inputs)
+  let (selection, _) = makeSelection(inputs)
   selection.refresh()
   inputs.change(to: [], defaultID: nil)
   await selection.watch()
   #expect(selection.inputs.isEmpty)
-  #expect(selection.selectedID == nil)
-  #expect(changes() == 1)
+  #expect(selection.selectedID == "card")
+  #expect(selection.missingInput == card)
 }
 
 @Test func selectingNoneReportsTheChange() {
@@ -90,7 +118,7 @@ private func makeSelection(_ inputs: FakeCaptureInputs) -> (InputSelection, () -
   inputs.change(to: [microphone, card], defaultID: "card")
   await selection.watch()
   #expect(selection.selectedID == nil)
-  #expect(changes() == 1)
+  #expect(changes() == 2)
 }
 
 @Test func watchKeepsInputChosenAfterNone() async {
@@ -112,7 +140,7 @@ private func makeSelection(_ inputs: FakeCaptureInputs) -> (InputSelection, () -
   #expect(selection.selectedID == "card")
 }
 
-@Test func watchSelectsDefaultInputWhenSelectedOneIsRemovedAfterNone() async {
+@Test func watchKeepsInputChosenAfterNoneWhenItDisconnects() async {
   let inputs = FakeCaptureInputs(list: [microphone, card], defaultID: "mic")
   let (selection, _) = makeSelection(inputs)
   selection.refresh()
@@ -120,7 +148,8 @@ private func makeSelection(_ inputs: FakeCaptureInputs) -> (InputSelection, () -
   selection.select("card")
   inputs.change(to: [microphone], defaultID: "mic")
   await selection.watch()
-  #expect(selection.selectedID == "mic")
+  #expect(selection.selectedID == "card")
+  #expect(selection.availableID == nil)
 }
 
 @Test func watchSelectsDefaultInputWhenFirstOneConnects() async {
