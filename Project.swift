@@ -17,7 +17,7 @@ let project = Project(
       destinations: .macOS,
       product: .app,
       bundleId: "io.github.threeal.captiv",
-      deploymentTargets: .macOS("27.0"),
+      deploymentTargets: .macOS("14.0"),
       infoPlist: .extendingDefault(with: [
         "CFBundleShortVersionString": "$(MARKETING_VERSION)",
         "CFBundleVersion": "$(MARKETING_VERSION)",
@@ -31,7 +31,7 @@ let project = Project(
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT": "YES",
         "ENABLE_RESOURCE_ACCESS_CAMERA": "YES",
-        "MARKETING_VERSION": "0.1.0",
+        "MARKETING_VERSION": "0.0.2",
       ])
     ),
     .target(
@@ -39,7 +39,7 @@ let project = Project(
       destinations: .macOS,
       product: .uiTests,
       bundleId: "io.github.threeal.captiv.uitests",
-      deploymentTargets: .macOS("27.0"),
+      deploymentTargets: .macOS("14.0"),
       buildableFolders: ["Captiv/UITests"],
       dependencies: [.target(name: "Captiv")]
     ),
@@ -48,7 +48,7 @@ let project = Project(
       destinations: .macOS,
       product: .framework,
       bundleId: "io.github.threeal.captiv.devices",
-      deploymentTargets: .macOS("27.0"),
+      deploymentTargets: .macOS("14.0"),
       buildableFolders: ["CaptivDevices/Sources"],
       dependencies: [.target(name: "CaptivKit")]
     ),
@@ -57,7 +57,7 @@ let project = Project(
       destinations: .macOS,
       product: .framework,
       bundleId: "io.github.threeal.captiv.kit",
-      deploymentTargets: .macOS("27.0"),
+      deploymentTargets: .macOS("14.0"),
       buildableFolders: ["CaptivKit/Sources"]
     ),
     .target(
@@ -65,7 +65,7 @@ let project = Project(
       destinations: .macOS,
       product: .unitTests,
       bundleId: "io.github.threeal.captiv.kit.tests",
-      deploymentTargets: .macOS("27.0"),
+      deploymentTargets: .macOS("14.0"),
       buildableFolders: ["CaptivKit/Tests"],
       dependencies: [.target(name: "CaptivKit")]
     ),

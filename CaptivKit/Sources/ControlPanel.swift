@@ -16,7 +16,7 @@ struct ControlPanel: View {
       }
       .padding(.horizontal, 16)
       .padding(.vertical, 10)
-      .glassEffect(in: .capsule)
+      .panelBackground(in: .capsule)
 
       VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 16) {
@@ -26,7 +26,7 @@ struct ControlPanel: View {
         audioControls
       }
       .padding(16)
-      .glassEffect(in: .rect(cornerRadius: 24))
+      .panelBackground(in: .rect(cornerRadius: 24))
     }
   }
 
@@ -104,5 +104,16 @@ private struct VideoModePicker: View {
     }
     .labelsHidden()
     .fixedSize()
+  }
+}
+
+extension View {
+  /// Liquid Glass where macOS has it, or a frosted material on older versions.
+  @ViewBuilder fileprivate func panelBackground(in shape: some Shape) -> some View {
+    if #available(macOS 26, *) {
+      glassEffect(in: shape)
+    } else {
+      background(.regularMaterial, in: shape)
+    }
   }
 }

@@ -11,7 +11,6 @@ struct CaptivApp: App {
       ContentView(model: model, controlsHideDelay: controlsHideDelay())
     }
     .windowStyle(.hiddenTitleBar)
-    .windowBackgroundDragBehavior(.enabled)
     .defaultSize(width: 960, height: 540)
   }
 }

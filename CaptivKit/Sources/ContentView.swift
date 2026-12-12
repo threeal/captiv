@@ -38,11 +38,18 @@ public struct ContentView: View {
         .ignoresSafeArea()
       VideoPreviewView(preview: model.preview)
         .ignoresSafeArea()
-      Color.clear
-        .contentShape(.rect)
-        .ignoresSafeArea()
-        .gesture(WindowDragGesture())
-        .simultaneousGesture(clickGesture)
+      if #available(macOS 15, *) {
+        Color.clear
+          .contentShape(.rect)
+          .ignoresSafeArea()
+          .gesture(WindowDragGesture())
+          .simultaneousGesture(clickGesture)
+      } else {
+        Color.clear
+          .contentShape(.rect)
+          .ignoresSafeArea()
+          .gesture(clickGesture)
+      }
       VStack(spacing: 24) {
         if model.hasCameraAccess == false {
           AccessMessage(
