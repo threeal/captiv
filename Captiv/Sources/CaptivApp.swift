@@ -8,7 +8,7 @@ struct CaptivApp: App {
 
   var body: some Scene {
     WindowGroup {
-      ContentView(model: model)
+      ContentView(model: model, controlsHideDelay: controlsHideDelay())
     }
     .windowStyle(.hiddenTitleBar)
     .windowBackgroundDragBehavior(.enabled)
@@ -49,4 +49,11 @@ private func makeCaptureModel() -> CaptureModel {
     microphoneAccess: SystemCaptureAccess.microphone,
     cameraAccess: SystemCaptureAccess.camera
   )
+}
+
+/// How long the controls wait before hiding: 3 seconds, unless the UI tests give another number of seconds in `CAPTIV_CONTROLS_HIDE_DELAY`.
+private func controlsHideDelay() -> Duration {
+  let seconds = ProcessInfo.processInfo.environment["CAPTIV_CONTROLS_HIDE_DELAY"].flatMap(
+    Double.init)
+  return .seconds(seconds ?? 3)
 }
