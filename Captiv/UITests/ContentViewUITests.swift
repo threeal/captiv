@@ -39,6 +39,11 @@ nonisolated final class ContentViewUITests: XCTestCase {
     picker.click()
     app.menuItems["FaceTime HD Camera"].click()
     XCTAssertEqual(picker.value as? String, "FaceTime HD Camera")
+
+    picker.click()
+    app.menuItems["None"].click()
+    XCTAssertEqual(picker.value as? String, "None")
+    XCTAssert(app.buttons["Stop"].exists)
   }
 
   @MainActor func testStoppingAndResumingPlayback() {
