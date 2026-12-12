@@ -1,20 +1,31 @@
 import XCTest
 
 nonisolated final class ContentViewUITests: XCTestCase {
-  @MainActor func testShowsNoCaptureDeviceWithoutInputs() {
+  /// Launches Captiv with the given environment, keeping the controls from hiding on their own unless it sets
+  /// `CAPTIV_CONTROLS_HIDE_DELAY`.
+  @MainActor private func launch(_ environment: [String: String]) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchEnvironment["CAPTIV_AUDIO_INPUTS"] = ""
-    app.launchEnvironment["CAPTIV_VIDEO_INPUTS"] = ""
+    app.launchEnvironment = environment.merging(["CAPTIV_CONTROLS_HIDE_DELAY": "600"]) { given, _ in
+      given
+    }
     app.launch()
+    return app
+  }
+
+  @MainActor func testShowsNoCaptureDeviceWithoutInputs() {
+    let app = launch([
+      "CAPTIV_AUDIO_INPUTS": "",
+      "CAPTIV_VIDEO_INPUTS": "",
+    ])
 
     XCTAssert(app.staticTexts["No capture device connected."].waitForExistence(timeout: 5))
     XCTAssertFalse(app.buttons["Stop"].exists)
   }
 
   @MainActor func testSelectingAudioInput() {
-    let app = XCUIApplication()
-    app.launchEnvironment["CAPTIV_AUDIO_INPUTS"] = "Capture Card,MacBook Air Microphone"
-    app.launch()
+    let app = launch([
+      "CAPTIV_AUDIO_INPUTS": "Capture Card,MacBook Air Microphone"
+    ])
 
     let picker = app.popUpButtons["Audio input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
@@ -27,9 +38,9 @@ nonisolated final class ContentViewUITests: XCTestCase {
   }
 
   @MainActor func testSelectingVideoInput() {
-    let app = XCUIApplication()
-    app.launchEnvironment["CAPTIV_VIDEO_INPUTS"] = "Capture Card,FaceTime HD Camera"
-    app.launch()
+    let app = launch([
+      "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"
+    ])
 
     let picker = app.popUpButtons["Video input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
@@ -54,9 +65,9 @@ nonisolated final class ContentViewUITests: XCTestCase {
   }
 
   @MainActor func testStoppingAndResumingPlayback() {
-    let app = XCUIApplication()
-    app.launchEnvironment["CAPTIV_AUDIO_INPUTS"] = "Capture Card"
-    app.launch()
+    let app = launch([
+      "CAPTIV_AUDIO_INPUTS": "Capture Card"
+    ])
 
     let stop = app.buttons["Stop"]
     XCTAssert(stop.waitForExistence(timeout: 5))
@@ -69,10 +80,10 @@ nonisolated final class ContentViewUITests: XCTestCase {
   }
 
   @MainActor func testExplainsDeniedMicrophoneAccess() {
-    let app = XCUIApplication()
-    app.launchEnvironment["CAPTIV_AUDIO_INPUTS"] = "Capture Card"
-    app.launchEnvironment["CAPTIV_MICROPHONE_ACCESS"] = "denied"
-    app.launch()
+    let app = launch([
+      "CAPTIV_AUDIO_INPUTS": "Capture Card",
+      "CAPTIV_MICROPHONE_ACCESS": "denied",
+    ])
 
     let text = "Captiv needs microphone access to play the capture card's audio."
     XCTAssert(app.staticTexts[text].waitForExistence(timeout: 5))
@@ -81,14 +92,48 @@ nonisolated final class ContentViewUITests: XCTestCase {
   }
 
   @MainActor func testExplainsDeniedCameraAccess() {
-    let app = XCUIApplication()
-    app.launchEnvironment["CAPTIV_VIDEO_INPUTS"] = "Capture Card"
-    app.launchEnvironment["CAPTIV_CAMERA_ACCESS"] = "denied"
-    app.launch()
+    let app = launch([
+      "CAPTIV_VIDEO_INPUTS": "Capture Card",
+      "CAPTIV_CAMERA_ACCESS": "denied",
+    ])
 
     let text = "Captiv needs camera access to show the capture card's picture."
     XCTAssert(app.staticTexts[text].waitForExistence(timeout: 5))
     XCTAssert(app.links["Open Privacy & Security Settings"].exists)
     XCTAssertFalse(app.popUpButtons.firstMatch.exists)
+  }
+
+  @MainActor func testControlsHideOnTheirOwnAndReturnWhenMouseMoves() {
+    let app = launch([
+      "CAPTIV_AUDIO_INPUTS": "Capture Card",
+      "CAPTIV_CONTROLS_HIDE_DELAY": "3",
+    ])
+
+    let stop = app.buttons["Stop"]
+    XCTAssert(stop.waitForExistence(timeout: 5))
+    XCTAssert(stop.waitForNonExistence(timeout: 10))
+
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).hover()
+    XCTAssert(stop.waitForExistence(timeout: 5))
+  }
+
+  @MainActor func testTogglingControlsWithKey() {
+    let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
+
+    let stop = app.buttons["Stop"]
+    XCTAssert(stop.waitForExistence(timeout: 5))
+    app.typeKey("h", modifierFlags: [])
+    XCTAssert(stop.waitForNonExistence(timeout: 5))
+    app.typeKey("h", modifierFlags: [])
+    XCTAssert(stop.waitForExistence(timeout: 5))
+  }
+
+  @MainActor func testHidingControlsByClickingPicture() {
+    let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
+
+    let stop = app.buttons["Stop"]
+    XCTAssert(stop.waitForExistence(timeout: 5))
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).click()
+    XCTAssert(stop.waitForNonExistence(timeout: 5))
   }
 }
