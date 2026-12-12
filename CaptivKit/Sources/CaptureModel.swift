@@ -9,6 +9,7 @@ public final class CaptureModel {
   private struct PlayingInputs: Equatable {
     var audioID: String?
     var videoID: String?
+    var videoModeID: String?
   }
 
   /// How many recent levels ``levels`` keeps.
@@ -22,6 +23,12 @@ public final class CaptureModel {
 
   /// Shows the playing video input.
   public let preview: any VideoPreview
+
+  /// The modes the selected video input provides, or none while no video input is selected.
+  public private(set) var videoModes: [VideoMode] = []
+
+  /// The ID of the mode the selected video input plays in.
+  public private(set) var selectedVideoModeID: String?
 
   /// Whether the selected inputs play, which they do from launch until stopped.
   public private(set) var isPlaying = true
@@ -47,6 +54,10 @@ public final class CaptureModel {
 
   @ObservationIgnored private var playing = PlayingInputs()
 
+  /// The video input ``videoModes`` were listed for, so they're only listed again when another one is selected.
+  @ObservationIgnored private var videoModesInputID: String?
+
+  private let videoModeProvider: any VideoModeProvider
   private let playback: any CapturePlayback
   private let levelSource: any AudioLevelSource
   private let sleepBlocker: any SleepBlocker
@@ -56,6 +67,7 @@ public final class CaptureModel {
   public init(
     audioInputs: any CaptureInputProvider,
     videoInputs: any CaptureInputProvider,
+    videoModes videoModeProvider: any VideoModeProvider,
     playback: any CapturePlayback,
     preview: any VideoPreview,
     levels levelSource: any AudioLevelSource,
@@ -65,6 +77,7 @@ public final class CaptureModel {
   ) {
     audio = InputSelection(provider: audioInputs)
     video = InputSelection(provider: videoInputs)
+    self.videoModeProvider = videoModeProvider
     self.playback = playback
     self.preview = preview
     self.levelSource = levelSource
@@ -72,7 +85,10 @@ public final class CaptureModel {
     self.microphoneAccess = microphoneAccess
     self.cameraAccess = cameraAccess
     audio.onChange = { [weak self] in self?.updatePlayback() }
-    video.onChange = { [weak self] in self?.updatePlayback() }
+    video.onChange = { [weak self] in
+      self?.updateVideoModes()
+      self?.updatePlayback()
+    }
   }
 
   /// Asks for microphone and camera access, then plays or stops each kind of input to match the answers.
@@ -88,6 +104,7 @@ public final class CaptureModel {
   public func refresh() {
     audio.refresh()
     video.refresh()
+    updateVideoModes()
     updatePlayback()
   }
 
@@ -97,6 +114,12 @@ public final class CaptureModel {
       group.addTask { await self.audio.watch() }
       group.addTask { await self.video.watch() }
     }
+  }
+
+  /// Plays the selected video input in the mode with the given ID.
+  public func selectVideoMode(_ modeID: String?) {
+    selectedVideoModeID = modeID
+    updatePlayback()
   }
 
   /// Resumes playing the selected inputs, or stops them while keeping them selected.
@@ -118,10 +141,25 @@ public final class CaptureModel {
     if isPlaying {
       next.audioID = hasMicrophoneAccess == true ? audio.selectedID : nil
       next.videoID = hasCameraAccess == true ? video.selectedID : nil
+      next.videoModeID = next.videoID != nil ? selectedVideoModeID : nil
     }
     guard next != playing else { return }
     playing = next
-    playback.play(audioInputID: next.audioID, videoInputID: next.videoID)
+    playback.play(
+      audioInputID: next.audioID, videoInputID: next.videoID, videoModeID: next.videoModeID)
     sleepBlocker.setBlocking(next.audioID != nil || next.videoID != nil)
+  }
+
+  /// Lists the selected video input's modes and selects the one it's in now, unless they were already listed for it.
+  private func updateVideoModes() {
+    guard video.selectedID != videoModesInputID else { return }
+    videoModesInputID = video.selectedID
+    if let inputID = video.selectedID {
+      videoModes = videoModeProvider.modes(ofInputID: inputID)
+      selectedVideoModeID = videoModeProvider.activeModeID(ofInputID: inputID)
+    } else {
+      videoModes = []
+      selectedVideoModeID = nil
+    }
   }
 }

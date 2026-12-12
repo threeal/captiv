@@ -23,7 +23,11 @@ import Testing
 }
 
 @Test func silentCapturePlaybackAcceptsAnyInputs() {
-  SilentCapturePlayback().play(audioInputID: "Capture Card", videoInputID: "Capture Card")
+  SilentCapturePlayback().play(
+    audioInputID: "Capture Card",
+    videoInputID: "Capture Card",
+    videoModeID: "1080p60"
+  )
 }
 
 @Test func blankVideoPreviewMakesAnEmptyView() {

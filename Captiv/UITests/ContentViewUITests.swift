@@ -40,9 +40,16 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.menuItems["FaceTime HD Camera"].click()
     XCTAssertEqual(picker.value as? String, "FaceTime HD Camera")
 
+    let mode = app.popUpButtons["Video mode"]
+    XCTAssertEqual(mode.value as? String, "YUV 4:2:0, 1920×1080, 60 fps")
+    mode.click()
+    app.menuItems["YUV 4:2:0, 1280×720, 60 fps"].click()
+    XCTAssertEqual(mode.value as? String, "YUV 4:2:0, 1280×720, 60 fps")
+
     picker.click()
     app.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")
+    XCTAssertFalse(mode.exists)
     XCTAssert(app.buttons["Stop"].exists)
   }
 

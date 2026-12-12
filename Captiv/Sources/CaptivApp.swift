@@ -27,6 +27,7 @@ private func makeCaptureModel() -> CaptureModel {
     return CaptureModel(
       audioInputs: StaticCaptureInputs(list: audioList ?? ""),
       videoInputs: StaticCaptureInputs(list: videoList ?? ""),
+      videoModes: SampleVideoModes(),
       playback: SilentCapturePlayback(),
       preview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
@@ -40,6 +41,7 @@ private func makeCaptureModel() -> CaptureModel {
   return CaptureModel(
     audioInputs: CaptureInputDiscovery.audio,
     videoInputs: CaptureInputDiscovery.video,
+    videoModes: VideoModeDiscovery(),
     playback: session,
     preview: session,
     levels: session,

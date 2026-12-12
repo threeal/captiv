@@ -5,6 +5,7 @@ import Testing
 private func makeModel(
   audioInputs: FakeCaptureInputs = FakeCaptureInputs(list: [microphone], defaultID: "mic"),
   videoInputs: FakeCaptureInputs = FakeCaptureInputs(list: [camera], defaultID: "cam"),
+  videoModes: FakeVideoModes = FakeVideoModes(),
   playback: RecordingCapturePlayback = RecordingCapturePlayback(),
   levels: any AudioLevelSource = FixedAudioLevel(decibels: nil),
   sleepBlocker: RecordingSleepBlocker = RecordingSleepBlocker(),
@@ -14,6 +15,7 @@ private func makeModel(
   CaptureModel(
     audioInputs: audioInputs,
     videoInputs: videoInputs,
+    videoModes: videoModes,
     playback: playback,
     preview: BlankVideoPreview(),
     levels: levels,
@@ -222,4 +224,94 @@ private func makeModel(
     model.sampleLevel()
   }
   #expect(model.levels == Array(repeating: 1, count: CaptureModel.levelCount))
+}
+
+/// Video modes for the card, starting slow, and for the camera, starting fast.
+private let cardAndCameraModes = FakeVideoModes(
+  modes: ["card": [fast, slow, small], "cam": [fast]],
+  active: ["card": "slow", "cam": "fast"]
+)
+
+@Test func refreshListsSelectedVideoInputsModesAndPlaysItsActiveOne() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card, camera], defaultID: "card"),
+    videoModes: cardAndCameraModes,
+    playback: playback
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.videoModes == [fast, slow, small])
+  #expect(model.selectedVideoModeID == "slow")
+  #expect(playback.played == [Played(audio: "mic", video: "card", mode: "slow")])
+}
+
+@Test func selectingVideoModePlaysIt() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card], defaultID: "card"),
+    videoModes: cardAndCameraModes,
+    playback: playback
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.selectVideoMode("fast")
+  #expect(model.selectedVideoModeID == "fast")
+  #expect(playback.played.last == Played(audio: "mic", video: "card", mode: "fast"))
+}
+
+@Test func selectingSameVideoInputKeepsChosenMode() async {
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card], defaultID: "card"),
+    videoModes: cardAndCameraModes
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.selectVideoMode("small")
+  model.video.select("card")
+  #expect(model.selectedVideoModeID == "small")
+}
+
+@Test func selectingAnotherVideoInputPlaysItsActiveMode() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card, camera], defaultID: "card"),
+    videoModes: cardAndCameraModes,
+    playback: playback
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.selectVideoMode("small")
+  model.video.select("cam")
+  #expect(model.videoModes == [fast])
+  #expect(model.selectedVideoModeID == "fast")
+  #expect(playback.played.last == Played(audio: "mic", video: "cam", mode: "fast"))
+}
+
+@Test func selectingNoVideoInputClearsModes() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card], defaultID: "card"),
+    videoModes: cardAndCameraModes,
+    playback: playback
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.video.select(nil)
+  #expect(model.videoModes.isEmpty)
+  #expect(model.selectedVideoModeID == nil)
+  #expect(playback.played.last == Played(audio: "mic", video: nil))
+}
+
+@Test func videoModeIsNotPlayedWithoutCameraAccess() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card], defaultID: "card"),
+    videoModes: cardAndCameraModes,
+    playback: playback,
+    cameraAccess: FakeCaptureAccess(allowed: false)
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(playback.played == [Played(audio: "mic", video: nil)])
 }
