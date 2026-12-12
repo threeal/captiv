@@ -21,8 +21,10 @@ public nonisolated final class CaptureSession: CapturePlayback, VideoPreview, Au
     }
   }
 
-  public func play(audioInputID: String?, videoInputID: String?) {
-    queue.async { self.switchInputs(audioID: audioInputID, videoID: videoInputID) }
+  public func play(audioInputID: String?, videoInputID: String?, videoModeID: String?) {
+    queue.async {
+      self.switchInputs(audioID: audioInputID, videoID: videoInputID, videoModeID: videoModeID)
+    }
   }
 
   @MainActor public func makeView() -> NSView {
@@ -33,11 +35,16 @@ public nonisolated final class CaptureSession: CapturePlayback, VideoPreview, Au
     audioPreview.connections.first?.audioChannels.map(\.averagePowerLevel).max()
   }
 
-  private func switchInputs(audioID: String?, videoID: String?) {
+  private func switchInputs(audioID: String?, videoID: String?, videoModeID: String?) {
     session.beginConfiguration()
     audioInput = replaceInput(audioInput, withDeviceID: audioID)
     videoInput = replaceInput(videoInput, withDeviceID: videoID)
     session.commitConfiguration()
+
+    // Applied after committing, so the session's own format choice for a newly added input doesn't replace it.
+    if let device = videoInput?.device, let videoModeID {
+      VideoModeDiscovery.apply(modeID: videoModeID, to: device)
+    }
 
     if audioInput == nil && videoInput == nil {
       session.stopRunning()
@@ -46,10 +53,14 @@ public nonisolated final class CaptureSession: CapturePlayback, VideoPreview, Au
     }
   }
 
-  /// Removes the given input from the session and adds one for the device with the given ID, if there's one it can add.
+  /// Keeps the given input when it's already for the device with the given ID, or otherwise removes it from the session
+  /// and adds one for that device, if there's one it can add.
   private func replaceInput(_ input: AVCaptureDeviceInput?, withDeviceID deviceID: String?)
     -> AVCaptureDeviceInput?
   {
+    if let input, input.device.uniqueID == deviceID {
+      return input
+    }
     if let input {
       session.removeInput(input)
     }

@@ -41,13 +41,28 @@ final class FakeCaptureInputs: CaptureInputProvider {
 struct Played: Equatable {
   var audio: String?
   var video: String?
+  var mode: String? = nil
 }
 
 final class RecordingCapturePlayback: CapturePlayback {
   private(set) var played: [Played] = []
 
-  func play(audioInputID: String?, videoInputID: String?) {
-    played.append(Played(audio: audioInputID, video: videoInputID))
+  func play(audioInputID: String?, videoInputID: String?, videoModeID: String?) {
+    played.append(Played(audio: audioInputID, video: videoInputID, mode: videoModeID))
+  }
+}
+
+/// Lists the given modes for each input ID, with the given active mode, and none for any other input.
+struct FakeVideoModes: VideoModeProvider {
+  var modes: [String: [VideoMode]] = [:]
+  var active: [String: String] = [:]
+
+  func modes(ofInputID inputID: String) -> [VideoMode] {
+    modes[inputID] ?? []
+  }
+
+  func activeModeID(ofInputID inputID: String) -> String? {
+    active[inputID]
   }
 }
 
@@ -86,3 +101,7 @@ final class FakeCaptureAccess: CaptureAccess {
 let card = CaptureInput(id: "card", name: "Capture Card")
 let microphone = CaptureInput(id: "mic", name: "MacBook Air Microphone")
 let camera = CaptureInput(id: "cam", name: "FaceTime HD Camera")
+
+let fast = VideoMode(id: "fast", encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 60)
+let slow = VideoMode(id: "slow", encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 15)
+let small = VideoMode(id: "small", encoding: "MJPEG", width: 1280, height: 720, frameRate: 60)

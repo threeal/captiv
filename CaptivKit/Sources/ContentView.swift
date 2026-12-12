@@ -45,7 +45,7 @@ public struct ContentView: View {
       if model.canPlayAudio || model.canPlayVideo {
         ControlPanel(model: model)
           .frame(maxHeight: .infinity, alignment: .bottom)
-          .padding(.bottom, 24)
+          .padding([.horizontal, .bottom], 24)
       }
     }
     .frame(minWidth: 480, minHeight: 270)
@@ -76,6 +76,7 @@ private struct AccessMessage: View {
     model: CaptureModel(
       audioInputs: StaticCaptureInputs(list: "Capture Card,MacBook Air Microphone"),
       videoInputs: StaticCaptureInputs(list: "Capture Card,FaceTime HD Camera"),
+      videoModes: SampleVideoModes(),
       playback: SilentCapturePlayback(),
       preview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
