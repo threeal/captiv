@@ -7,6 +7,7 @@ private func makeModel(
   videoInputs: FakeCaptureInputs = FakeCaptureInputs(list: [camera], defaultID: "cam"),
   videoModes: FakeVideoModes = FakeVideoModes(),
   playback: RecordingCapturePlayback = RecordingCapturePlayback(),
+  recorder: FakeRecorder = FakeRecorder(),
   levels: any AudioLevelSource = FixedAudioLevel(decibels: nil),
   sleepBlocker: RecordingSleepBlocker = RecordingSleepBlocker(),
   microphoneAccess: FakeCaptureAccess = FakeCaptureAccess(allowed: true),
@@ -17,6 +18,7 @@ private func makeModel(
     videoInputs: videoInputs,
     videoModes: videoModes,
     playback: playback,
+    recorder: recorder,
     preview: BlankVideoPreview(),
     levels: levels,
     sleepBlocker: sleepBlocker,
@@ -310,4 +312,69 @@ private let cardAndCameraModes = FakeVideoModes(
   await model.watchInputs()
   #expect(model.canPlayAudio)
   #expect(model.audio.missingInput == card)
+}
+
+@Test func togglingRecordingStartsAndStopsIt() async {
+  let recorder = FakeRecorder()
+  let model = makeModel(recorder: recorder)
+  await model.checkAccess()
+  model.refresh()
+  model.toggleRecording()
+  #expect(model.isRecording)
+  #expect(model.recordingStart != nil)
+  model.toggleRecording()
+  #expect(!model.isRecording)
+  #expect(recorder.calls == ["start", "stop"])
+}
+
+@Test func recordingDoesNotStartWhileNothingPlays() {
+  let recorder = FakeRecorder()
+  let model = makeModel(recorder: recorder)
+  model.toggleRecording()
+  #expect(!model.isRecording)
+  #expect(recorder.calls.isEmpty)
+}
+
+@Test func recordingStopsOnceNothingPlays() async {
+  let recorder = FakeRecorder()
+  let model = makeModel(recorder: recorder)
+  await model.checkAccess()
+  model.refresh()
+  model.toggleRecording()
+  model.audio.select(nil)
+  #expect(model.isRecording)
+  model.video.select(nil)
+  #expect(!model.isRecording)
+  #expect(recorder.calls == ["start", "stop"])
+}
+
+@Test func samplingRecordingReadsItsSize() async {
+  let recorder = FakeRecorder()
+  let model = makeModel(recorder: recorder)
+  await model.checkAccess()
+  model.refresh()
+  model.toggleRecording()
+  recorder.bytes = 2048
+  model.sampleRecording()
+  #expect(model.recordedBytes == 2048)
+}
+
+@Test func samplingRecordingNoticesItEndedOnItsOwn() async {
+  let recorder = FakeRecorder()
+  let model = makeModel(recorder: recorder)
+  await model.checkAccess()
+  model.refresh()
+  model.toggleRecording()
+  recorder.bytes = nil
+  model.sampleRecording()
+  #expect(!model.isRecording)
+  #expect(recorder.calls == ["start"])
+}
+
+@Test func samplingRecordingDoesNothingWhileNotRecording() {
+  let recorder = FakeRecorder()
+  recorder.bytes = 2048
+  let model = makeModel(recorder: recorder)
+  model.sampleRecording()
+  #expect(model.recordedBytes == 0)
 }

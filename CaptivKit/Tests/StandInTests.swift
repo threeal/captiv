@@ -38,3 +38,10 @@ import Testing
   #expect(await FixedCaptureAccess(allowed: true).requestAccess())
   #expect(!(await FixedCaptureAccess(allowed: false).requestAccess()))
 }
+
+@Test func inertRecorderReportsAnEmptyRecording() {
+  let recorder = InertRecorder()
+  recorder.startRecording()
+  #expect(recorder.recordedBytes() == 0)
+  recorder.stopRecording()
+}

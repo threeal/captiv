@@ -29,6 +29,7 @@ let project = Project(
       dependencies: [.target(name: "CaptivDevices"), .target(name: "CaptivKit")],
       settings: .settings(base: [
         "ENABLE_APP_SANDBOX": "YES",
+        "ENABLE_FILE_ACCESS_MOVIES_FOLDER": "readwrite",
         "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT": "YES",
         "ENABLE_RESOURCE_ACCESS_CAMERA": "YES",
         "MARKETING_VERSION": "0.1.0",

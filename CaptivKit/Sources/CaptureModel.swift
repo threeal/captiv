@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Selects an audio and a video input and plays them until stopped, keeping the Mac awake while either plays and tracking the audio's recent levels.
@@ -30,6 +31,17 @@ public final class CaptureModel {
   /// The ID of the mode the selected video input plays in.
   public private(set) var selectedVideoModeID: String?
 
+  /// When the current recording started, or nil while not recording.
+  public private(set) var recordingStart: Date?
+
+  /// The size of the current recording so far, in bytes, as of the last ``sampleRecording()``.
+  public private(set) var recordedBytes: Int64 = 0
+
+  /// Whether the playing inputs are being recorded.
+  public var isRecording: Bool {
+    recordingStart != nil
+  }
+
   /// Whether microphone access is allowed, or nil until ``checkAccess()`` has asked.
   public private(set) var hasMicrophoneAccess: Bool?
 
@@ -56,6 +68,7 @@ public final class CaptureModel {
 
   private let videoModeProvider: any VideoModeProvider
   private let playback: any CapturePlayback
+  private let recorder: any CaptureRecorder
   private let levelSource: any AudioLevelSource
   private let sleepBlocker: any SleepBlocker
   private let microphoneAccess: any CaptureAccess
@@ -66,6 +79,7 @@ public final class CaptureModel {
     videoInputs: any CaptureInputProvider,
     videoModes videoModeProvider: any VideoModeProvider,
     playback: any CapturePlayback,
+    recorder: any CaptureRecorder,
     preview: any VideoPreview,
     levels levelSource: any AudioLevelSource,
     sleepBlocker: any SleepBlocker,
@@ -76,6 +90,7 @@ public final class CaptureModel {
     video = InputSelection(provider: videoInputs)
     self.videoModeProvider = videoModeProvider
     self.playback = playback
+    self.recorder = recorder
     self.preview = preview
     self.levelSource = levelSource
     self.sleepBlocker = sleepBlocker
@@ -119,6 +134,29 @@ public final class CaptureModel {
     updatePlayback()
   }
 
+  /// Starts recording the playing inputs while not recording, or stops recording while recording.
+  ///
+  /// Nothing starts while no input plays.
+  public func toggleRecording() {
+    if isRecording {
+      stopRecording()
+    } else if playing.audioID != nil || playing.videoID != nil {
+      recorder.startRecording()
+      recordingStart = Date()
+      recordedBytes = 0
+    }
+  }
+
+  /// Reads how large the current recording has grown, or notices that it ended on its own.
+  public func sampleRecording() {
+    guard isRecording else { return }
+    if let bytes = recorder.recordedBytes() {
+      recordedBytes = bytes
+    } else {
+      recordingStart = nil
+    }
+  }
+
   /// Reads the playing audio input's level now, adding it to ``levels`` and dropping the oldest.
   public func sampleLevel() {
     let decibels = levelSource.level() ?? Self.silentDecibels
@@ -127,12 +165,17 @@ public final class CaptureModel {
   }
 
   /// Plays each selected input whose access is allowed, and keeps the Mac awake while any plays.
+  ///
+  /// Once no input plays, any recording stops, since there's nothing left to record.
   private func updatePlayback() {
     var next = PlayingInputs()
     next.audioID = hasMicrophoneAccess == true ? audio.availableID : nil
     next.videoID = hasCameraAccess == true ? video.availableID : nil
     next.videoModeID = next.videoID != nil ? selectedVideoModeID : nil
     guard next != playing else { return }
+    if next.audioID == nil && next.videoID == nil && isRecording {
+      stopRecording()
+    }
     playing = next
     playback.play(
       audioInputID: next.audioID, videoInputID: next.videoID, videoModeID: next.videoModeID)
@@ -150,5 +193,10 @@ public final class CaptureModel {
       videoModes = []
       selectedVideoModeID = nil
     }
+  }
+
+  private func stopRecording() {
+    recorder.stopRecording()
+    recordingStart = nil
   }
 }

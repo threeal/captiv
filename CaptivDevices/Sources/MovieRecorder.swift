@@ -1,0 +1,175 @@
+import AVFoundation
+
+/// Writes the video and audio that capture sessions deliver into one movie file, each in its own track, placing every
+/// frame and sample by when it was captured.
+///
+/// Its data outputs deliver to its own serial queue, and anything the writer isn't ready for is dropped from the file,
+/// so recording never holds back the preview or the sound.
+nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
+  AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable
+{
+  /// Delivers the video session's frames, in the format the device already captures in.
+  let videoOutput = AVCaptureVideoDataOutput()
+
+  /// Delivers the audio session's samples.
+  let audioOutput = AVCaptureAudioDataOutput()
+
+  private let queue = DispatchQueue(label: "captiv.movie-recorder")
+  private var writer: AVAssetWriter?
+  private var videoReceiver: AVAssetWriterInput.SampleBufferReceiver?
+  private var audioReceiver: AVAssetWriterInput.SampleBufferReceiver?
+  private var videoClock: CMClock?
+  private var audioClock: CMClock?
+
+  /// When the file's timeline starts, set from the first frame or sample written.
+  private var startTime: CMTime?
+
+  override init() {
+    super.init()
+    videoOutput.videoSettings = [:]
+    videoOutput.alwaysDiscardsLateVideoFrames = true
+    videoOutput.setSampleBufferDelegate(self, queue: queue)
+    audioOutput.setSampleBufferDelegate(self, queue: queue)
+  }
+
+  /// Starts writing a new movie at the given URL, with a video track for frames in the given format and an audio track
+  /// for samples in the given format, leaving out either whose format is nil.
+  ///
+  /// Each clock is the one its session timestamps buffers with, so the tracks can be placed on one shared timeline.
+  func start(
+    url: URL,
+    video: (format: CMFormatDescription, clock: CMClock)?,
+    audio: (format: CMFormatDescription, clock: CMClock)?
+  ) {
+    queue.async {
+      guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mov) else { return }
+      if let video {
+        let dimensions = CMVideoFormatDescriptionGetDimensions(video.format)
+        let input = AVAssetWriterInput(
+          mediaType: .video,
+          outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.hevc,
+            AVVideoWidthKey: dimensions.width,
+            AVVideoHeightKey: dimensions.height,
+          ]
+        )
+        // Tells the writer the frames come live, so it doesn't hold video back waiting for audio to interleave.
+        input.expectsMediaDataInRealTime = true
+        self.videoReceiver = writer.inputReceiver(for: input)
+        self.videoClock = video.clock
+      }
+      if let audio,
+        let description = CMAudioFormatDescriptionGetStreamBasicDescription(audio.format)?.pointee
+      {
+        let input = AVAssetWriterInput(
+          mediaType: .audio,
+          outputSettings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: description.mSampleRate,
+            AVNumberOfChannelsKey: min(max(description.mChannelsPerFrame, 1), 2),
+          ]
+        )
+        input.expectsMediaDataInRealTime = true
+        self.audioReceiver = writer.inputReceiver(for: input)
+        self.audioClock = audio.clock
+      }
+      do {
+        try writer.start()
+        self.writer = writer
+      } catch {
+        self.reset()
+      }
+    }
+  }
+
+  /// Stops writing, finishing the file, or removing it when nothing was written, then calls the given completion.
+  func stop(completion: @escaping @Sendable () -> Void = {}) {
+    queue.async {
+      guard let writer = self.writer else {
+        completion()
+        return
+      }
+      let wroteAnything = self.startTime != nil
+      self.videoReceiver?.finish()
+      self.audioReceiver?.finish()
+      self.reset()
+      if wroteAnything {
+        writer.finishWriting(completionHandler: completion)
+      } else {
+        writer.cancelWriting()
+        try? FileManager.default.removeItem(at: writer.outputURL)
+        completion()
+      }
+    }
+  }
+
+  /// Stops writing and waits a few seconds at most for the file to be finished, for when Captiv is about to quit.
+  func stopAndWait() {
+    let finished = DispatchSemaphore(value: 0)
+    stop { finished.signal() }
+    _ = finished.wait(timeout: .now() + 5)
+  }
+
+  /// The size of the file so far, in bytes, or nil when not recording or when writing failed.
+  func recordedBytes() -> Int64? {
+    queue.sync {
+      guard let writer, writer.status != .failed else { return nil }
+      let attributes = try? FileManager.default.attributesOfItem(atPath: writer.outputURL.path)
+      return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+  }
+
+  func captureOutput(
+    _ output: AVCaptureOutput,
+    didOutput sampleBuffer: CMSampleBuffer,
+    from connection: AVCaptureConnection
+  ) {
+    guard let writer, writer.status == .writing else { return }
+    let isVideo = output === videoOutput
+    guard let receiver = isVideo ? videoReceiver : audioReceiver,
+      let clock = isVideo ? videoClock : audioClock,
+      let buffer = Self.retimed(sampleBuffer, from: clock)?.buffer
+    else { return }
+
+    let time = buffer.presentationTimeStamp
+    if startTime == nil {
+      writer.startSession(atSourceTime: time)
+      startTime = time
+    }
+    guard let startTime, time >= startTime else { return }
+    // Appends only when the writer is ready, so a frame it can't take yet is dropped rather than waited for.
+    _ = try? receiver.appendImmediately(CMReadySampleBuffer(unsafeBuffer: buffer))
+  }
+
+  private func reset() {
+    writer = nil
+    videoReceiver = nil
+    audioReceiver = nil
+    videoClock = nil
+    audioClock = nil
+    startTime = nil
+  }
+
+  /// A copy of the buffer, sharing its data, with its timestamps converted from the given clock to the host clock, which
+  /// every session's clock can be converted to, so the video and audio share one timeline.
+  private static func retimed(_ buffer: CMSampleBuffer, from clock: CMClock) -> RetimedBuffer? {
+    let host = CMClockGetHostTimeClock()
+    guard let timings = try? buffer.sampleTimingInfos() else { return nil }
+    let converted = timings.map { timing in
+      var timing = timing
+      timing.presentationTimeStamp = CMSyncConvertTime(
+        timing.presentationTimeStamp, from: clock, to: host)
+      if timing.decodeTimeStamp.isValid {
+        timing.decodeTimeStamp = CMSyncConvertTime(timing.decodeTimeStamp, from: clock, to: host)
+      }
+      return timing
+    }
+    return (try? CMSampleBuffer(copying: buffer, withNewTiming: converted)).map(RetimedBuffer.init)
+  }
+}
+
+/// A retimed copy of a captured buffer, which only the recorder holds, so it can be handed to the writer even though
+/// Swift can't tell it apart from the captured buffer it was copied from.
+private nonisolated struct RetimedBuffer: @unchecked Sendable {
+  let buffer: CMSampleBuffer
+}

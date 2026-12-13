@@ -67,13 +67,22 @@ public struct ContentView: View {
           .padding([.horizontal, .bottom], 24)
           .transition(.opacity)
       }
+      if let start = model.recordingStart {
+        RecordingIndicator(model: model, start: start)
+          .frame(maxHeight: .infinity, alignment: .top)
+          .padding(.top, 16)
+      }
     }
     .animation(.easeInOut(duration: 0.25), value: controls.isVisible)
     .background {
-      Button("Toggle Controls") { controls.toggle() }
-        .keyboardShortcut("h", modifiers: [])
-        .opacity(0)
-        .accessibilityHidden(true)
+      Group {
+        Button("Toggle Controls") { controls.toggle() }
+          .keyboardShortcut("h", modifiers: [])
+        Button("Toggle Recording") { model.toggleRecording() }
+          .keyboardShortcut("r", modifiers: [])
+      }
+      .opacity(0)
+      .accessibilityHidden(true)
     }
     .onContinuousHover { phase in
       switch phase {
@@ -150,6 +159,7 @@ private struct AccessMessage: View {
       videoInputs: StaticCaptureInputs(list: "Capture Card,FaceTime HD Camera"),
       videoModes: SampleVideoModes(),
       playback: SilentCapturePlayback(),
+      recorder: InertRecorder(),
       preview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker(),
