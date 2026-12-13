@@ -38,12 +38,14 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
 
   /// Starts writing a new movie at the given URL, with a video track for frames in the given format and an audio track
   /// for samples in the given format, leaving out either whose format is nil.
+  /// The video is encoded at the given quality, from 0 for the smallest file to 1 for the most detail.
   ///
   /// Each clock is the one its session timestamps buffers with, so the tracks can be placed on one shared timeline.
   func start(
     url: URL,
     video: (format: CMFormatDescription, clock: CMClock)?,
-    audio: (format: CMFormatDescription, clock: CMClock)?
+    audio: (format: CMFormatDescription, clock: CMClock)?,
+    quality: Double
   ) {
     queue.async {
       guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mov) else { return }
@@ -55,8 +57,7 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: dimensions.width,
             AVVideoHeightKey: dimensions.height,
-            // Keeps fast motion and fine detail for editing later, well above the encoder's default of about 0.85.
-            AVVideoCompressionPropertiesKey: [AVVideoQualityKey: 0.95],
+            AVVideoCompressionPropertiesKey: [AVVideoQualityKey: quality],
           ]
         )
         // Tells the writer the frames come live, so it doesn't hold video back waiting for audio to interleave.

@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// Selects an audio and a video input and plays them until stopped, keeping the Mac awake while either plays and tracking the audio's recent levels.
+/// Selects an audio and a video input, each in one of its modes, and plays them until stopped, keeping the Mac awake
+/// while either plays and tracking the audio's recent levels.
 ///
 /// Neither kind plays until ``checkAccess()`` finds its access allowed: microphone access for audio and camera access for video.
 @Observable
@@ -9,6 +10,7 @@ public final class CaptureModel {
   /// The inputs playing together, compared to tell playback only when they change.
   private struct PlayingInputs: Equatable {
     var audioID: String?
+    var audioModeID: String?
     var videoID: String?
     var videoModeID: String?
   }
@@ -25,11 +27,20 @@ public final class CaptureModel {
   /// Shows the playing video input.
   public let preview: any VideoPreview
 
+  /// The modes the selected audio input provides, or none while no audio input is selected.
+  public private(set) var audioModes: [AudioMode] = []
+
+  /// The ID of the mode the selected audio input plays in.
+  public private(set) var selectedAudioModeID: String?
+
   /// The modes the selected video input provides, or none while no video input is selected.
   public private(set) var videoModes: [VideoMode] = []
 
   /// The ID of the mode the selected video input plays in.
   public private(set) var selectedVideoModeID: String?
+
+  /// How much detail recordings keep, from 0 for the smallest files to 100 for the most detail.
+  public private(set) var recordingQuality = 95
 
   /// When the current recording started, or nil while not recording.
   public private(set) var recordingStart: Date?
@@ -54,6 +65,41 @@ public final class CaptureModel {
   /// The recent levels of the playing audio input, oldest first, each from 0 for silence to 1 for full scale.
   public private(set) var levels = Array(repeating: 0.0, count: levelCount)
 
+  /// Whether a video input is showing, needing camera access and its selected input connected.
+  public var isShowingVideo: Bool {
+    hasCameraAccess == true && video.availableID != nil
+  }
+
+  /// The video encodings the selected video input provides, in the order it lists them.
+  public var videoEncodings: [String] {
+    videoModes.map(\.encoding).reduce(into: []) { encodings, encoding in
+      if !encodings.contains(encoding) {
+        encodings.append(encoding)
+      }
+    }
+  }
+
+  /// The resolutions the selected video mode's encoding comes in, largest first.
+  public var videoResolutions: [VideoResolution] {
+    guard let mode = selectedVideoMode else { return [] }
+    return Set(videoModes.filter { $0.encoding == mode.encoding }.map(\.resolution))
+      .sorted { $0.pixelCount > $1.pixelCount }
+  }
+
+  /// The frame rates the selected video mode's encoding and resolution come in, fastest first.
+  public var videoFrameRates: [Double] {
+    guard let mode = selectedVideoMode else { return [] }
+    return Set(
+      videoModes.filter { $0.encoding == mode.encoding && $0.resolution == mode.resolution }
+        .map(\.frameRate)
+    ).sorted(by: >)
+  }
+
+  /// The mode the selected video input plays in, if it's one of its listed modes.
+  public var selectedVideoMode: VideoMode? {
+    videoModes.first { $0.id == selectedVideoModeID }
+  }
+
   /// Whether there's an audio input to pick or one selected, with microphone access not denied.
   public var canPlayAudio: Bool {
     hasMicrophoneAccess != false && (!audio.inputs.isEmpty || audio.selectedID != nil)
@@ -69,6 +115,10 @@ public final class CaptureModel {
   /// The video input ``videoModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var videoModesInputID: String?
 
+  /// The audio input ``audioModes`` were listed for, so they're only listed again when another one is selected.
+  @ObservationIgnored private var audioModesInputID: String?
+
+  private let audioModeProvider: any AudioModeProvider
   private let videoModeProvider: any VideoModeProvider
   private let playback: any CapturePlayback
   private let recorder: any CaptureRecorder
@@ -81,6 +131,7 @@ public final class CaptureModel {
   public init(
     audioInputs: any CaptureInputProvider,
     videoInputs: any CaptureInputProvider,
+    audioModes audioModeProvider: any AudioModeProvider,
     videoModes videoModeProvider: any VideoModeProvider,
     playback: any CapturePlayback,
     recorder: any CaptureRecorder,
@@ -93,6 +144,7 @@ public final class CaptureModel {
   ) {
     audio = InputSelection(provider: audioInputs)
     video = InputSelection(provider: videoInputs)
+    self.audioModeProvider = audioModeProvider
     self.videoModeProvider = videoModeProvider
     self.playback = playback
     self.recorder = recorder
@@ -102,7 +154,10 @@ public final class CaptureModel {
     self.sleepBlocker = sleepBlocker
     self.microphoneAccess = microphoneAccess
     self.cameraAccess = cameraAccess
-    audio.onChange = { [weak self] in self?.updatePlayback() }
+    audio.onChange = { [weak self] in
+      self?.updateAudioModes()
+      self?.updatePlayback()
+    }
     video.onChange = { [weak self] in
       self?.updateVideoModes()
       self?.updatePlayback()
@@ -122,6 +177,7 @@ public final class CaptureModel {
   public func refresh() {
     audio.refresh()
     video.refresh()
+    updateAudioModes()
     updateVideoModes()
     updatePlayback()
   }
@@ -134,10 +190,48 @@ public final class CaptureModel {
     }
   }
 
+  /// Plays the selected audio input in the mode with the given ID.
+  public func selectAudioMode(_ modeID: String?) {
+    selectedAudioModeID = modeID
+    updatePlayback()
+  }
+
   /// Plays the selected video input in the mode with the given ID.
   public func selectVideoMode(_ modeID: String?) {
     selectedVideoModeID = modeID
     updatePlayback()
+  }
+
+  /// Plays the selected video input in the given encoding, keeping the resolution and frame rate as near as it offers.
+  public func selectVideoEncoding(_ encoding: String) {
+    guard let mode = selectedVideoMode else { return }
+    selectVideoMode(
+      videoModes.closest(
+        encoding: encoding, resolution: mode.resolution, frameRate: mode.frameRate)?.id
+    )
+  }
+
+  /// Plays the selected video input at the given resolution, keeping the frame rate as near as it offers.
+  public func selectVideoResolution(_ resolution: VideoResolution) {
+    guard let mode = selectedVideoMode else { return }
+    selectVideoMode(
+      videoModes.closest(
+        encoding: mode.encoding, resolution: resolution, frameRate: mode.frameRate)?.id
+    )
+  }
+
+  /// Plays the selected video input at the given frame rate.
+  public func selectVideoFrameRate(_ frameRate: Double) {
+    guard let mode = selectedVideoMode else { return }
+    selectVideoMode(
+      videoModes.closest(
+        encoding: mode.encoding, resolution: mode.resolution, frameRate: frameRate)?.id
+    )
+  }
+
+  /// Sets how much detail later recordings keep, kept between 0 and 100.
+  public func selectRecordingQuality(_ quality: Int) {
+    recordingQuality = min(max(quality, 0), 100)
   }
 
   /// Starts recording the playing inputs while not recording, or stops recording while recording.
@@ -147,7 +241,7 @@ public final class CaptureModel {
     if isRecording {
       stopRecording()
     } else if playing.audioID != nil || playing.videoID != nil {
-      recorder.startRecording()
+      recorder.startRecording(quality: Double(recordingQuality) / 100)
       recordingStart = Date()
       recordedBytes = 0
     }
@@ -186,6 +280,7 @@ public final class CaptureModel {
   private func updatePlayback() {
     var next = PlayingInputs()
     next.audioID = hasMicrophoneAccess == true ? audio.availableID : nil
+    next.audioModeID = next.audioID != nil ? selectedAudioModeID : nil
     next.videoID = hasCameraAccess == true ? video.availableID : nil
     next.videoModeID = next.videoID != nil ? selectedVideoModeID : nil
     guard next != playing else { return }
@@ -194,8 +289,25 @@ public final class CaptureModel {
     }
     playing = next
     playback.play(
-      audioInputID: next.audioID, videoInputID: next.videoID, videoModeID: next.videoModeID)
+      audioInputID: next.audioID,
+      audioModeID: next.audioModeID,
+      videoInputID: next.videoID,
+      videoModeID: next.videoModeID
+    )
     sleepBlocker.setBlocking(next.audioID != nil || next.videoID != nil)
+  }
+
+  /// Lists the selected audio input's modes and selects the one it's in now, unless they were already listed for it.
+  private func updateAudioModes() {
+    guard audio.selectedID != audioModesInputID else { return }
+    audioModesInputID = audio.selectedID
+    if let inputID = audio.selectedID {
+      audioModes = audioModeProvider.modes(ofInputID: inputID)
+      selectedAudioModeID = audioModeProvider.activeModeID(ofInputID: inputID)
+    } else {
+      audioModes = []
+      selectedAudioModeID = nil
+    }
   }
 
   /// Lists the selected video input's modes and selects the one it's in now, unless they were already listed for it.

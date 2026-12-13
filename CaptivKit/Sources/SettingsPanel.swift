@@ -1,0 +1,177 @@
+import SwiftUI
+
+/// The settings over the picture, grouped by source, then recording, scrolling when they don't fit.
+///
+/// Each source's group holds its input picker and the settings of its mode, or says why it can't play.
+/// While recording, the settings are disabled, since the file keeps the inputs and modes it started with.
+struct SettingsPanel: View {
+  /// The Camera section of System Settings' Privacy & Security.
+  private static let cameraSettingsURL = URL(
+    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
+  )!
+
+  /// The Microphone section of System Settings' Privacy & Security.
+  private static let microphoneSettingsURL = URL(
+    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+  )!
+
+  let model: CaptureModel
+
+  var body: some View {
+    Form {
+      if model.audio.inputs.isEmpty && model.video.inputs.isEmpty {
+        Section {
+          Text("No capture device connected.")
+        }
+      }
+      videoSection
+      audioSection
+      if model.canPlayAudio || model.canPlayVideo {
+        recordingSection
+      }
+    }
+    .formStyle(.grouped)
+    .scrollContentBackground(.hidden)
+    .glassEffect(in: .rect(cornerRadius: 24))
+    .disabled(model.isRecording)
+  }
+
+  @ViewBuilder private var videoSection: some View {
+    if model.hasCameraAccess == false {
+      Section("Video") {
+        AccessMessage(
+          text: "Captiv needs camera access to show the capture card's picture.",
+          settingsURL: Self.cameraSettingsURL
+        )
+      }
+    } else if model.canPlayVideo {
+      Section("Video") {
+        InputPicker(title: "Video input", selection: model.video)
+        if model.selectedVideoMode != nil {
+          VideoModePickers(model: model)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder private var audioSection: some View {
+    if model.hasMicrophoneAccess == false {
+      Section("Audio") {
+        AccessMessage(
+          text: "Captiv needs microphone access to play the capture card's audio.",
+          settingsURL: Self.microphoneSettingsURL
+        )
+      }
+    } else if model.canPlayAudio {
+      Section("Audio") {
+        InputPicker(title: "Audio input", selection: model.audio)
+        if model.audio.availableID != nil {
+          Picker(
+            "Audio format",
+            selection: Binding(
+              get: { model.selectedAudioModeID }, set: { model.selectAudioMode($0) })
+          ) {
+            ForEach(model.audioModes) { mode in
+              Text(mode.name).tag(Optional(mode.id))
+            }
+          }
+          LabeledContent("Level") {
+            AudioLevelView(model: model)
+          }
+        }
+      }
+    }
+  }
+
+  private var recordingSection: some View {
+    Section("Recording") {
+      LabeledContent("Quality") {
+        HStack {
+          Slider(
+            value: Binding(
+              get: { Double(model.recordingQuality) },
+              set: { model.selectRecordingQuality(Int($0.rounded())) }
+            ),
+            in: 0...100
+          )
+          .accessibilityLabel("Quality")
+          Text("\(model.recordingQuality)")
+            .monospacedDigit()
+            .frame(minWidth: 28, alignment: .trailing)
+            .accessibilityLabel("Quality value")
+        }
+      }
+    }
+  }
+}
+
+/// A picker of one kind of input, or none.
+///
+/// While the selected input is disconnected, it stays listed last as a disabled entry noting so, showing which one it
+/// waits for.
+private struct InputPicker: View {
+  let title: String
+  let selection: InputSelection
+
+  var body: some View {
+    Picker(title, selection: Binding(get: { selection.selectedID }, set: { selection.select($0) }))
+    {
+      Text("None").tag(String?.none)
+      Divider()
+      ForEach(selection.pickableInputs) { input in
+        Text(selection.pickerName(of: input))
+          .tag(Optional(input.id))
+          .selectionDisabled(input.id == selection.missingInput?.id)
+      }
+    }
+  }
+}
+
+/// Pickers of the selected video mode's encoding, then resolution, then frame rate, each listing only what the choices
+/// before it offer.
+private struct VideoModePickers: View {
+  let model: CaptureModel
+
+  var body: some View {
+    Picker(
+      "Encoding",
+      selection: Binding(
+        get: { model.selectedVideoMode?.encoding }, set: { $0.map(model.selectVideoEncoding) })
+    ) {
+      ForEach(model.videoEncodings, id: \.self) { encoding in
+        Text(encoding).tag(Optional(encoding))
+      }
+    }
+    Picker(
+      "Resolution",
+      selection: Binding(
+        get: { model.selectedVideoMode?.resolution }, set: { $0.map(model.selectVideoResolution) })
+    ) {
+      ForEach(model.videoResolutions, id: \.self) { resolution in
+        Text(resolution.name).tag(Optional(resolution))
+      }
+    }
+    Picker(
+      "Frame rate",
+      selection: Binding(
+        get: { model.selectedVideoMode?.frameRate }, set: { $0.map(model.selectVideoFrameRate) })
+    ) {
+      ForEach(model.videoFrameRates, id: \.self) { frameRate in
+        Text(VideoMode.frameRateName(frameRate)).tag(Optional(frameRate))
+      }
+    }
+  }
+}
+
+/// Says which access Captiv needs, with a link to where it's allowed.
+private struct AccessMessage: View {
+  let text: String
+  let settingsURL: URL
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(text)
+      Link("Open Privacy & Security Settings", destination: settingsURL)
+    }
+  }
+}

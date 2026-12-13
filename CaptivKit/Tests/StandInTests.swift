@@ -25,6 +25,7 @@ import Testing
 @Test func silentCapturePlaybackAcceptsAnyInputs() {
   SilentCapturePlayback().play(
     audioInputID: "Capture Card",
+    audioModeID: "48k",
     videoInputID: "Capture Card",
     videoModeID: "1080p60"
   )
@@ -41,7 +42,7 @@ import Testing
 
 @Test func inertRecorderReportsAnEmptyRecording() {
   let recorder = InertRecorder()
-  recorder.startRecording()
+  recorder.startRecording(quality: 0.95)
   #expect(recorder.recordedBytes() == 0)
   recorder.stopRecording()
 }
