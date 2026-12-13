@@ -2,12 +2,13 @@ import CaptivDevices
 import CaptivKit
 import SwiftUI
 
+/// Captiv's one window. Being its only scene, the app quits once it closes, which also ends the capture.
 @main
 struct CaptivApp: App {
   @State private var model = makeCaptureModel()
 
   var body: some Scene {
-    WindowGroup {
+    Window("Captiv", id: "viewer") {
       ContentView(model: model, controlsHideDelay: controlsHideDelay())
     }
     .windowStyle(.hiddenTitleBar)
