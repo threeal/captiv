@@ -23,6 +23,7 @@ struct RecordingIndicator: View {
     .background(.black.opacity(0.6), in: .capsule)
     .accessibilityElement(children: .combine)
     .accessibilityLabel("Recording")
+    .accessibilityIdentifier("Recording indicator")
     .task {
       while !Task.isCancelled {
         model.sampleRecording()

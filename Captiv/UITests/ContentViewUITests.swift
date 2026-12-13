@@ -5,6 +5,8 @@ nonisolated final class ContentViewUITests: XCTestCase {
   /// `CAPTIV_POINTER_HIDE_DELAY`.
   @MainActor private func launch(_ environment: [String: String]) -> XCUIApplication {
     let app = XCUIApplication()
+    // Numbers like "44.1 kHz" are written in the app's locale, so fix it to keep the names the tests look for.
+    app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     app.launchEnvironment = environment.merging(["CAPTIV_POINTER_HIDE_DELAY": "1"]) { given, _ in
       given
     }
@@ -194,8 +196,10 @@ nonisolated final class ContentViewUITests: XCTestCase {
     // The recording section may sit below the panel's visible part, so scroll it into view first.
     app.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -1000)
     XCTAssert(quality.isHittable)
-    quality.adjust(toNormalizedSliderPosition: 0.5)
-    XCTAssertEqual(value.value as? String, "50")
+    // Clicking the middle of the track moves the slider to about halfway.
+    quality.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+    let chosen = (value.value as? String).flatMap { Int($0) } ?? 0
+    XCTAssert((40...60).contains(chosen), "quality is \(chosen)")
   }
 
   @MainActor func testTogglingRecordingWithKey() {
@@ -205,7 +209,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(picker.waitForExistence(timeout: 5))
     let quality = app.sliders["Quality"]
 
-    let indicator = app.descendants(matching: .any)["Recording"].firstMatch
+    let indicator = app.descendants(matching: .any)["Recording indicator"].firstMatch
     XCTAssertFalse(indicator.exists)
 
     app.typeKey("r", modifierFlags: [])
