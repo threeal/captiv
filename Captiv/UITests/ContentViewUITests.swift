@@ -19,7 +19,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
     ])
 
     XCTAssert(app.staticTexts["No capture device connected."].waitForExistence(timeout: 5))
-    XCTAssertFalse(app.buttons["Stop"].exists)
+    XCTAssertFalse(app.popUpButtons.firstMatch.exists)
   }
 
   @MainActor func testSelectingAudioInput() {
@@ -61,22 +61,6 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")
     XCTAssertFalse(mode.exists)
-    XCTAssert(app.buttons["Stop"].exists)
-  }
-
-  @MainActor func testStoppingAndResumingPlayback() {
-    let app = launch([
-      "CAPTIV_AUDIO_INPUTS": "Capture Card"
-    ])
-
-    let stop = app.buttons["Stop"]
-    XCTAssert(stop.waitForExistence(timeout: 5))
-    stop.click()
-
-    let play = app.buttons["Play"]
-    XCTAssert(play.waitForExistence(timeout: 5))
-    play.click()
-    XCTAssert(app.buttons["Stop"].waitForExistence(timeout: 5))
   }
 
   @MainActor func testExplainsDeniedMicrophoneAccess() {
@@ -109,32 +93,32 @@ nonisolated final class ContentViewUITests: XCTestCase {
       "CAPTIV_CONTROLS_HIDE_DELAY": "3",
     ])
 
-    let stop = app.buttons["Stop"]
-    XCTAssert(stop.waitForExistence(timeout: 5))
-    XCTAssert(stop.waitForNonExistence(timeout: 10))
+    let picker = app.popUpButtons["Audio input"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
+    XCTAssert(picker.waitForNonExistence(timeout: 10))
 
     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).hover()
-    XCTAssert(stop.waitForExistence(timeout: 5))
+    XCTAssert(picker.waitForExistence(timeout: 5))
   }
 
   @MainActor func testTogglingControlsWithKey() {
     let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
 
-    let stop = app.buttons["Stop"]
-    XCTAssert(stop.waitForExistence(timeout: 5))
+    let picker = app.popUpButtons["Audio input"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
     app.typeKey("h", modifierFlags: [])
-    XCTAssert(stop.waitForNonExistence(timeout: 5))
+    XCTAssert(picker.waitForNonExistence(timeout: 5))
     app.typeKey("h", modifierFlags: [])
-    XCTAssert(stop.waitForExistence(timeout: 5))
+    XCTAssert(picker.waitForExistence(timeout: 5))
   }
 
   @MainActor func testHidingControlsByClickingPicture() {
     let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
 
-    let stop = app.buttons["Stop"]
-    XCTAssert(stop.waitForExistence(timeout: 5))
+    let picker = app.popUpButtons["Audio input"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).click()
-    XCTAssert(stop.waitForNonExistence(timeout: 5))
+    XCTAssert(picker.waitForNonExistence(timeout: 5))
   }
 
   @MainActor func testClosingWindowQuits() {

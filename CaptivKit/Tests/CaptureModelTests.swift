@@ -93,52 +93,8 @@ private func makeModel(
   model.refresh()
   model.audio.select(nil)
   model.video.select(nil)
-  #expect(model.isPlaying)
   #expect(playback.played.last == Played(audio: nil, video: nil))
   #expect(sleepBlocker.blocking == [true, true, false])
-}
-
-@Test func startsPlaying() {
-  #expect(makeModel().isPlaying)
-}
-
-@Test func stoppingKeepsSelectedInputsButStopsPlayingThem() async {
-  let playback = RecordingCapturePlayback()
-  let sleepBlocker = RecordingSleepBlocker()
-  let model = makeModel(playback: playback, sleepBlocker: sleepBlocker)
-  await model.checkAccess()
-  model.refresh()
-  model.setPlaying(false)
-  #expect(!model.isPlaying)
-  #expect(model.audio.selectedID == "mic")
-  #expect(model.video.selectedID == "cam")
-  #expect(playback.played.last == Played(audio: nil, video: nil))
-  #expect(sleepBlocker.blocking == [true, false])
-}
-
-@Test func resumingPlaysSelectedInputsAgain() async {
-  let playback = RecordingCapturePlayback()
-  let model = makeModel(playback: playback)
-  await model.checkAccess()
-  model.refresh()
-  model.setPlaying(false)
-  model.setPlaying(true)
-  #expect(model.isPlaying)
-  #expect(playback.played.last == Played(audio: "mic", video: "cam"))
-}
-
-@Test func selectingWhileStoppedDoesNotPlay() async {
-  let playback = RecordingCapturePlayback()
-  let model = makeModel(
-    audioInputs: FakeCaptureInputs(list: [microphone, card], defaultID: "mic"),
-    playback: playback
-  )
-  await model.checkAccess()
-  model.refresh()
-  model.setPlaying(false)
-  model.audio.select("card")
-  #expect(model.audio.selectedID == "card")
-  #expect(playback.played.count == 2)
 }
 
 @Test func disconnectedInputStopsAndResumesWhenItReconnects() async {
