@@ -1,15 +1,13 @@
 import XCTest
 
 nonisolated final class ContentViewUITests: XCTestCase {
-  /// Launches Captiv with the given environment, hiding the pointer after a second of stillness unless it sets
-  /// `CAPTIV_POINTER_HIDE_DELAY`.
+  /// Launches Captiv with the given environment, hiding the pointer after a second of stillness.
   @MainActor private func launch(_ environment: [String: String]) -> XCUIApplication {
     let app = XCUIApplication()
     // Numbers like "44.1 kHz" are written in the app's locale, so fix it to keep the names the tests look for.
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-    app.launchEnvironment = environment.merging(["CAPTIV_POINTER_HIDE_DELAY": "1"]) { given, _ in
-      given
-    }
+    app.launchEnvironment = environment
+    app.launchEnvironment["CAPTIV_POINTER_HIDE_DELAY"] = "1"
     app.launch()
     return app
   }
