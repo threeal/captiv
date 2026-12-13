@@ -30,9 +30,6 @@ public final class CaptureModel {
   /// The ID of the mode the selected video input plays in.
   public private(set) var selectedVideoModeID: String?
 
-  /// Whether the selected inputs play, which they do from launch until stopped.
-  public private(set) var isPlaying = true
-
   /// Whether microphone access is allowed, or nil until ``checkAccess()`` has asked.
   public private(set) var hasMicrophoneAccess: Bool?
 
@@ -122,12 +119,6 @@ public final class CaptureModel {
     updatePlayback()
   }
 
-  /// Resumes playing the selected inputs, or stops them while keeping them selected.
-  public func setPlaying(_ playing: Bool) {
-    isPlaying = playing
-    updatePlayback()
-  }
-
   /// Reads the playing audio input's level now, adding it to ``levels`` and dropping the oldest.
   public func sampleLevel() {
     let decibels = levelSource.level() ?? Self.silentDecibels
@@ -135,14 +126,12 @@ public final class CaptureModel {
     levels = Array(levels.dropFirst()) + [level]
   }
 
-  /// Plays each selected input whose access is allowed, unless stopped, and keeps the Mac awake while any plays.
+  /// Plays each selected input whose access is allowed, and keeps the Mac awake while any plays.
   private func updatePlayback() {
     var next = PlayingInputs()
-    if isPlaying {
-      next.audioID = hasMicrophoneAccess == true ? audio.availableID : nil
-      next.videoID = hasCameraAccess == true ? video.availableID : nil
-      next.videoModeID = next.videoID != nil ? selectedVideoModeID : nil
-    }
+    next.audioID = hasMicrophoneAccess == true ? audio.availableID : nil
+    next.videoID = hasCameraAccess == true ? video.availableID : nil
+    next.videoModeID = next.videoID != nil ? selectedVideoModeID : nil
     guard next != playing else { return }
     playing = next
     playback.play(

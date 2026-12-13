@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The floating panel over the viewer, holding the play/stop button, then the video input's picker and mode picker,
-/// then the audio input's picker and level meter, for each kind that can play.
+/// The floating panel over the viewer, holding the video input's picker and mode picker, then the audio input's picker
+/// and level meter, for each kind that can play.
 ///
 /// It lays them out in one row when the window is wide enough, or puts the audio controls in a second row otherwise.
 struct ControlPanel: View {
@@ -10,7 +10,6 @@ struct ControlPanel: View {
   var body: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 16) {
-        playButton
         videoControls
         audioControls
       }
@@ -19,26 +18,12 @@ struct ControlPanel: View {
       .glassEffect(in: .capsule)
 
       VStack(alignment: .leading, spacing: 10) {
-        HStack(spacing: 16) {
-          playButton
-          videoControls
-        }
+        videoControls
         audioControls
       }
       .padding(16)
       .glassEffect(in: .rect(cornerRadius: 24))
     }
-  }
-
-  private var playButton: some View {
-    Group {
-      if model.isPlaying {
-        Button("Stop", systemImage: "stop.fill") { model.setPlaying(false) }
-      } else {
-        Button("Play", systemImage: "play.fill") { model.setPlaying(true) }
-      }
-    }
-    .labelStyle(.iconOnly)
   }
 
   @ViewBuilder private var videoControls: some View {
