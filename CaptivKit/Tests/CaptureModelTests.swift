@@ -8,6 +8,7 @@ private func makeModel(
   videoModes: FakeVideoModes = FakeVideoModes(),
   playback: RecordingCapturePlayback = RecordingCapturePlayback(),
   recorder: FakeRecorder = FakeRecorder(),
+  screenshots: FakeScreenshotSaver = FakeScreenshotSaver(),
   levels: any AudioLevelSource = FixedAudioLevel(decibels: nil),
   sleepBlocker: RecordingSleepBlocker = RecordingSleepBlocker(),
   microphoneAccess: FakeCaptureAccess = FakeCaptureAccess(allowed: true),
@@ -19,6 +20,7 @@ private func makeModel(
     videoModes: videoModes,
     playback: playback,
     recorder: recorder,
+    screenshots: screenshots,
     preview: BlankVideoPreview(),
     levels: levels,
     sleepBlocker: sleepBlocker,
@@ -377,4 +379,37 @@ private let cardAndCameraModes = FakeVideoModes(
   let model = makeModel(recorder: recorder)
   model.sampleRecording()
   #expect(model.recordedBytes == 0)
+}
+
+@Test func savingScreenshotCountsIt() async {
+  let screenshots = FakeScreenshotSaver()
+  let model = makeModel(screenshots: screenshots)
+  await model.checkAccess()
+  model.refresh()
+  await model.saveScreenshot()
+  await model.saveScreenshot()
+  #expect(screenshots.saves == 2)
+  #expect(model.savedScreenshots == 2)
+}
+
+@Test func failedScreenshotIsNotCounted() async {
+  let screenshots = FakeScreenshotSaver()
+  screenshots.succeeds = false
+  let model = makeModel(screenshots: screenshots)
+  await model.checkAccess()
+  model.refresh()
+  await model.saveScreenshot()
+  #expect(screenshots.saves == 1)
+  #expect(model.savedScreenshots == 0)
+}
+
+@Test func screenshotIsNotSavedWhileNoVideoPlays() async {
+  let screenshots = FakeScreenshotSaver()
+  let model = makeModel(screenshots: screenshots)
+  await model.checkAccess()
+  model.refresh()
+  model.video.select(nil)
+  await model.saveScreenshot()
+  #expect(screenshots.saves == 0)
+  #expect(model.savedScreenshots == 0)
 }

@@ -5,6 +5,7 @@ import AVFoundation
 ///
 /// Its data outputs deliver to its own serial queue, and anything the writer isn't ready for is dropped from the file,
 /// so recording never holds back the preview or the sound.
+/// It also keeps the newest video frame, recording or not, for screenshots.
 nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
   AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable
 {
@@ -20,6 +21,9 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
   private var audioReceiver: AVAssetWriterInput.SampleBufferReceiver?
   private var videoClock: CMClock?
   private var audioClock: CMClock?
+
+  /// The newest frame the video output delivered.
+  private var latestFrame: CVPixelBuffer?
 
   /// When the file's timeline starts, set from the first frame or sample written.
   private var startTime: CMTime?
@@ -112,6 +116,16 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
     _ = finished.wait(timeout: .now() + 5)
   }
 
+  /// The newest frame from the video session, or nil before one arrives after starting or after being forgotten.
+  func latestVideoFrame() -> CVPixelBuffer? {
+    queue.sync { latestFrame }
+  }
+
+  /// Forgets the newest video frame, for when it no longer comes from the playing video input.
+  func forgetLatestVideoFrame() {
+    queue.async { self.latestFrame = nil }
+  }
+
   /// The size of the file so far, in bytes, or nil when not recording or when writing failed.
   func recordedBytes() -> Int64? {
     queue.sync {
@@ -126,8 +140,11 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
     didOutput sampleBuffer: CMSampleBuffer,
     from connection: AVCaptureConnection
   ) {
-    guard let writer, writer.status == .writing else { return }
     let isVideo = output === videoOutput
+    if isVideo {
+      latestFrame = sampleBuffer.imageBuffer
+    }
+    guard let writer, writer.status == .writing else { return }
     guard let receiver = isVideo ? videoReceiver : audioReceiver,
       let clock = isVideo ? videoClock : audioClock,
       let buffer = Self.retimed(sampleBuffer, from: clock)?.buffer

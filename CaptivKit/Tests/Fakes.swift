@@ -82,6 +82,17 @@ final class FakeRecorder: CaptureRecorder {
   }
 }
 
+/// Counts the screenshots it was asked to save, reporting each as saved or not as told.
+final class FakeScreenshotSaver: ScreenshotSaver {
+  private(set) var saves = 0
+  var succeeds = true
+
+  func saveScreenshot() async -> Bool {
+    saves += 1
+    return succeeds
+  }
+}
+
 /// Lists the given modes for each input ID, with the given active mode, and none for any other input.
 struct FakeVideoModes: VideoModeProvider {
   var modes: [String: [VideoMode]] = [:]

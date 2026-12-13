@@ -1,17 +1,19 @@
 import AVFoundation
 import AppKit
 import CaptivKit
+import CoreImage
 
 /// Captures from a real audio and video input, plays the audio through the Mac's default output, shows the video,
-/// reports the audio's level, and records both into a movie in the Movies folder.
+/// reports the audio's level, records both into a movie in the Movies folder, and saves screenshots of the video into
+/// the Pictures folder.
 ///
 /// The video and audio are captured in separate sessions, each started and stopped on its own, so the picture shows
 /// as soon as it arrives instead of being held back to match the sound, which arrives later.
 /// Recording receives the same frames and samples through data outputs that stay in both sessions and keep delivering
 /// even while not recording, since enabling one on a running session reconfigures it and blanks the preview.
 /// Every change to the sessions runs on one serial queue, since starting a session blocks until it's running.
-public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder, VideoPreview,
-  AudioLevelSource, @unchecked Sendable
+public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder, ScreenshotSaver,
+  VideoPreview, AudioLevelSource, @unchecked Sendable
 {
   private let videoSession = AVCaptureSession()
   private let audioSession = AVCaptureSession()
@@ -20,6 +22,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
   private var audioInput: AVCaptureDeviceInput?
   private var videoInput: AVCaptureDeviceInput?
   private let recorder = MovieRecorder()
+  private let imageContext = CIContext()
 
   public init() {
     audioPreview.volume = 1
@@ -63,7 +66,9 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
           (input.device.activeFormat.formatDescription, $0)
         }
       }
-      self.recorder.start(url: Self.newMovieURL(), video: video, audio: audio)
+      let url = Self.newFileURL(
+        in: "Movies", timeFormat: "yyyy-MM-dd-HH-mm-ss", pathExtension: "mov")
+      self.recorder.start(url: url, video: video, audio: audio)
     }
   }
 
@@ -77,14 +82,34 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     recorder.recordedBytes()
   }
 
+  /// Saves the newest video frame at its full size as a PNG, away from the main thread since encoding takes a moment.
+  @concurrent public func saveScreenshot() async -> Bool {
+    guard let frame = recorder.latestVideoFrame(),
+      let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
+    else { return false }
+    let url = Self.newFileURL(
+      in: "Pictures", timeFormat: "yyyy-MM-dd-HH-mm-ss-SSS", pathExtension: "png")
+    do {
+      try imageContext.writePNGRepresentation(
+        of: CIImage(cvPixelBuffer: frame), to: url, format: .RGBA8, colorSpace: colorSpace)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   public func level() -> Float? {
     audioPreview.connections.first?.audioChannels.map(\.averagePowerLevel).max()
   }
 
   private func switchVideoInput(to deviceID: String?, modeID: String?) {
     videoSession.beginConfiguration()
+    let previousInput = videoInput
     videoInput = replaceInput(videoInput, withDeviceID: deviceID, in: videoSession)
     videoSession.commitConfiguration()
+    if videoInput !== previousInput {
+      recorder.forgetLatestVideoFrame()
+    }
 
     // Applied after committing, so the session's own format choice for a newly added input doesn't replace it.
     if let device = videoInput?.device, let modeID {
@@ -101,18 +126,22 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     run(audioSession, while: audioInput != nil)
   }
 
-  /// A new file in the user's Movies folder, named by the current time, such as "captiv-2026-12-13-21-04-11.mov".
+  /// A new file in the given folder of the user's home, named by the current time in the given format, such as
+  /// "captiv-2026-12-13-21-04-11.mov".
   ///
-  /// The real Movies folder is found through the user's home directory, since the sandbox points the usual lookup at
-  /// Captiv's own container.
-  private static func newMovieURL() -> URL {
+  /// The real folder is found through the user's home directory, since the sandbox points the usual lookup at Captiv's
+  /// own container.
+  private static func newFileURL(in folder: String, timeFormat: String, pathExtension: String)
+    -> URL
+  {
     let home =
       getpwuid(getuid()).map { URL(fileURLWithPath: String(cString: $0.pointee.pw_dir)) }
       ?? FileManager.default.homeDirectoryForCurrentUser
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
-    return home.appending(path: "Movies/captiv-\(formatter.string(from: Date())).mov")
+    formatter.dateFormat = timeFormat
+    return home.appending(
+      path: "\(folder)/captiv-\(formatter.string(from: Date())).\(pathExtension)")
   }
 
   /// Starts the session if it should run and isn't running, or stops it if it shouldn't.
