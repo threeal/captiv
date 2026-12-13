@@ -70,6 +70,32 @@ public final class CaptureModel {
     hasCameraAccess == true && video.availableID != nil
   }
 
+  /// The mode the selected audio input plays in, if it's one of its listed modes.
+  public var selectedAudioMode: AudioMode? {
+    audioModes.first { $0.id == selectedAudioModeID }
+  }
+
+  /// The sample rates the selected audio input provides, highest first.
+  public var audioSampleRates: [Double] {
+    Set(audioModes.map(\.sampleRate)).sorted(by: >)
+  }
+
+  /// The numbers of channels the selected audio mode's sample rate comes with, most first.
+  public var audioChannelCounts: [Int] {
+    guard let mode = selectedAudioMode else { return [] }
+    return Set(audioModes.filter { $0.sampleRate == mode.sampleRate }.map(\.channelCount))
+      .sorted(by: >)
+  }
+
+  /// The bit depths the selected audio mode's sample rate and number of channels come in, deepest first.
+  public var audioBitDepths: [Int] {
+    guard let mode = selectedAudioMode else { return [] }
+    return Set(
+      audioModes.filter { $0.sampleRate == mode.sampleRate && $0.channelCount == mode.channelCount }
+        .map(\.bitDepth)
+    ).sorted(by: >)
+  }
+
   /// The video encodings the selected video input provides, in the order it lists them.
   public var videoEncodings: [String] {
     videoModes.map(\.encoding).reduce(into: []) { encodings, encoding in
@@ -194,6 +220,33 @@ public final class CaptureModel {
   public func selectAudioMode(_ modeID: String?) {
     selectedAudioModeID = modeID
     updatePlayback()
+  }
+
+  /// Plays the selected audio input at the given sample rate, keeping the channels and bit depth as near as it offers.
+  public func selectAudioSampleRate(_ sampleRate: Double) {
+    guard let mode = selectedAudioMode else { return }
+    selectAudioMode(
+      audioModes.closest(
+        sampleRate: sampleRate, channelCount: mode.channelCount, bitDepth: mode.bitDepth)?.id
+    )
+  }
+
+  /// Plays the selected audio input with the given number of channels, keeping the bit depth as near as it offers.
+  public func selectAudioChannelCount(_ channelCount: Int) {
+    guard let mode = selectedAudioMode else { return }
+    selectAudioMode(
+      audioModes.closest(
+        sampleRate: mode.sampleRate, channelCount: channelCount, bitDepth: mode.bitDepth)?.id
+    )
+  }
+
+  /// Plays the selected audio input at the given bit depth.
+  public func selectAudioBitDepth(_ bitDepth: Int) {
+    guard let mode = selectedAudioMode else { return }
+    selectAudioMode(
+      audioModes.closest(
+        sampleRate: mode.sampleRate, channelCount: mode.channelCount, bitDepth: bitDepth)?.id
+    )
   }
 
   /// Plays the selected video input in the mode with the given ID.

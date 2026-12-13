@@ -17,17 +17,29 @@ import Testing
   #expect(modes.activeModeID(ofInputID: "Capture Card") == "1080p60")
 }
 
-@Test func audioModeNameListsRateChannelsAndBitDepth() {
-  #expect(stereo.name == "48 kHz, stereo, 16-bit")
-  #expect(mono.name == "\(44.1.formatted()) kHz, mono, 32-bit")
-  let surround = AudioMode(id: "surround", sampleRate: 48000, channelCount: 6, bitDepth: 24)
-  #expect(surround.name == "48 kHz, 6 channels, 24-bit")
+@Test func audioModePartNamesReadAsPickersShowThem() {
+  #expect(AudioMode.sampleRateName(48000) == "48 kHz")
+  #expect(AudioMode.sampleRateName(44100) == "\(44.1.formatted()) kHz")
+  #expect(AudioMode.channelCountName(1) == "Mono")
+  #expect(AudioMode.channelCountName(2) == "Stereo")
+  #expect(AudioMode.channelCountName(6) == "6 channels")
+  #expect(AudioMode.bitDepthName(24) == "24-bit")
+}
+
+@Test func closestAudioModeTakesHigherOfTwoEquallyNearValues() {
+  let modes = [
+    AudioMode(id: "mono", sampleRate: 48000, channelCount: 1, bitDepth: 16),
+    AudioMode(id: "16", sampleRate: 48000, channelCount: 3, bitDepth: 16),
+    AudioMode(id: "32", sampleRate: 48000, channelCount: 3, bitDepth: 32),
+  ]
+  #expect(modes.closest(sampleRate: 48000, channelCount: 2, bitDepth: 24)?.id == "32")
+  #expect(modes.closest(sampleRate: 44100, channelCount: 2, bitDepth: 24) == nil)
 }
 
 @Test func sampleAudioModesStartInFirstMode() {
   let modes = SampleAudioModes()
-  #expect(modes.modes(ofInputID: "Capture Card").count == 2)
-  #expect(modes.activeModeID(ofInputID: "Capture Card") == "48k")
+  #expect(modes.modes(ofInputID: "Capture Card").count == 4)
+  #expect(modes.activeModeID(ofInputID: "Capture Card") == "48k-stereo-16")
 }
 
 @Test func closestModeTakesFasterOfTwoEquallyNearFrameRates() {

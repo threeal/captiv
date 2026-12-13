@@ -25,7 +25,7 @@ import Testing
 @Test func silentCapturePlaybackAcceptsAnyInputs() {
   SilentCapturePlayback().play(
     audioInputID: "Capture Card",
-    audioModeID: "48k",
+    audioModeID: "48k-stereo-16",
     videoInputID: "Capture Card",
     videoModeID: "1080p60"
   )

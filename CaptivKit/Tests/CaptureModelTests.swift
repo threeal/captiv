@@ -579,3 +579,66 @@ private func makeModelWithEncodings(active: String) async -> CaptureModel {
   model.video.select(nil)
   #expect(!model.isShowingVideo)
 }
+
+private let rate48Stereo16 = AudioMode(
+  id: "48-stereo-16", sampleRate: 48000, channelCount: 2, bitDepth: 16)
+private let rate48Stereo24 = AudioMode(
+  id: "48-stereo-24", sampleRate: 48000, channelCount: 2, bitDepth: 24)
+private let rate48Mono16 = AudioMode(
+  id: "48-mono-16", sampleRate: 48000, channelCount: 1, bitDepth: 16)
+private let rate96Mono32 = AudioMode(
+  id: "96-mono-32", sampleRate: 96000, channelCount: 1, bitDepth: 32)
+
+/// A model whose microphone offers modes at two sample rates, playing the given one.
+private func makeModelWithAudioModes(active: String) async -> CaptureModel {
+  let model = makeModel(
+    audioModes: FakeAudioModes(
+      modes: ["mic": [rate48Mono16, rate48Stereo16, rate96Mono32, rate48Stereo24]],
+      active: ["mic": active]
+    )
+  )
+  await model.checkAccess()
+  model.refresh()
+  return model
+}
+
+@Test func audioModePartsListWhatTheChoicesBeforeThemOffer() async {
+  let model = await makeModelWithAudioModes(active: "48-stereo-16")
+  #expect(model.selectedAudioMode == rate48Stereo16)
+  #expect(model.audioSampleRates == [96000, 48000])
+  #expect(model.audioChannelCounts == [2, 1])
+  #expect(model.audioBitDepths == [24, 16])
+}
+
+@Test func selectingSampleRateKeepsNearestChannelsAndBitDepth() async {
+  let model = await makeModelWithAudioModes(active: "48-stereo-24")
+  model.selectAudioSampleRate(96000)
+  #expect(model.selectedAudioModeID == "96-mono-32")
+  model.selectAudioSampleRate(48000)
+  #expect(model.selectedAudioModeID == "48-mono-16")
+}
+
+@Test func selectingChannelsKeepsNearestBitDepth() async {
+  let model = await makeModelWithAudioModes(active: "48-mono-16")
+  model.selectAudioChannelCount(2)
+  #expect(model.selectedAudioModeID == "48-stereo-16")
+}
+
+@Test func selectingBitDepthKeepsSampleRateAndChannels() async {
+  let model = await makeModelWithAudioModes(active: "48-stereo-16")
+  model.selectAudioBitDepth(24)
+  #expect(model.selectedAudioModeID == "48-stereo-24")
+}
+
+@Test func audioModePartsNeedASelectedMode() async {
+  let model = makeModel()
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.selectedAudioMode == nil)
+  #expect(model.audioChannelCounts.isEmpty)
+  #expect(model.audioBitDepths.isEmpty)
+  model.selectAudioSampleRate(48000)
+  model.selectAudioChannelCount(2)
+  model.selectAudioBitDepth(16)
+  #expect(model.selectedAudioModeID == nil)
+}

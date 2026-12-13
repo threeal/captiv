@@ -42,16 +42,31 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.menuItems["MacBook Air Microphone"].click()
     XCTAssertEqual(picker.value as? String, "MacBook Air Microphone")
 
-    let format = app.popUpButtons["Audio format"]
-    XCTAssertEqual(format.value as? String, "48 kHz, stereo, 16-bit")
-    format.click()
-    app.menuItems["44.1 kHz, stereo, 16-bit"].click()
-    XCTAssertEqual(format.value as? String, "44.1 kHz, stereo, 16-bit")
+    let sampleRate = app.popUpButtons["Sample rate"]
+    let channels = app.popUpButtons["Channels"]
+    let bitDepth = app.popUpButtons["Bit depth"]
+    XCTAssertEqual(sampleRate.value as? String, "48 kHz")
+    XCTAssertEqual(channels.value as? String, "Stereo")
+    XCTAssertEqual(bitDepth.value as? String, "16-bit")
+
+    bitDepth.click()
+    app.menuItems["24-bit"].click()
+    XCTAssertEqual(bitDepth.value as? String, "24-bit")
+
+    channels.click()
+    app.menuItems["Mono"].click()
+    XCTAssertEqual(channels.value as? String, "Mono")
+    XCTAssertEqual(bitDepth.value as? String, "16-bit")
+
+    sampleRate.click()
+    app.menuItems["44.1 kHz"].click()
+    XCTAssertEqual(sampleRate.value as? String, "44.1 kHz")
+    XCTAssertEqual(channels.value as? String, "Stereo")
 
     picker.click()
     app.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")
-    XCTAssertFalse(format.exists)
+    XCTAssertFalse(sampleRate.exists)
     XCTAssertFalse(app.otherElements["Audio level"].exists)
   }
 

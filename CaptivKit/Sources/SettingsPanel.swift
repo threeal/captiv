@@ -66,14 +66,8 @@ struct SettingsPanel: View {
       Section("Audio") {
         InputPicker(title: "Audio input", selection: model.audio)
         if model.audio.availableID != nil {
-          Picker(
-            "Audio format",
-            selection: Binding(
-              get: { model.selectedAudioModeID }, set: { model.selectAudioMode($0) })
-          ) {
-            ForEach(model.audioModes) { mode in
-              Text(mode.name).tag(Optional(mode.id))
-            }
+          if model.selectedAudioMode != nil {
+            AudioModePickers(model: model)
           }
           LabeledContent("Level") {
             AudioLevelView(model: model)
@@ -98,7 +92,7 @@ struct SettingsPanel: View {
           Text("\(model.recordingQuality)")
             .monospacedDigit()
             .frame(minWidth: 28, alignment: .trailing)
-            .accessibilityLabel("Quality value")
+            .accessibilityIdentifier("Quality value")
         }
       }
     }
@@ -124,6 +118,7 @@ private struct InputPicker: View {
           .selectionDisabled(input.id == selection.missingInput?.id)
       }
     }
+    .accessibilityIdentifier(title)
   }
 }
 
@@ -142,6 +137,7 @@ private struct VideoModePickers: View {
         Text(encoding).tag(Optional(encoding))
       }
     }
+    .accessibilityIdentifier("Encoding")
     Picker(
       "Resolution",
       selection: Binding(
@@ -151,6 +147,7 @@ private struct VideoModePickers: View {
         Text(resolution.name).tag(Optional(resolution))
       }
     }
+    .accessibilityIdentifier("Resolution")
     Picker(
       "Frame rate",
       selection: Binding(
@@ -160,6 +157,47 @@ private struct VideoModePickers: View {
         Text(VideoMode.frameRateName(frameRate)).tag(Optional(frameRate))
       }
     }
+    .accessibilityIdentifier("Frame rate")
+  }
+}
+
+/// Pickers of the selected audio mode's sample rate, then number of channels, then bit depth, each listing only what
+/// the choices before it offer.
+private struct AudioModePickers: View {
+  let model: CaptureModel
+
+  var body: some View {
+    Picker(
+      "Sample rate",
+      selection: Binding(
+        get: { model.selectedAudioMode?.sampleRate }, set: { $0.map(model.selectAudioSampleRate) })
+    ) {
+      ForEach(model.audioSampleRates, id: \.self) { sampleRate in
+        Text(AudioMode.sampleRateName(sampleRate)).tag(Optional(sampleRate))
+      }
+    }
+    .accessibilityIdentifier("Sample rate")
+    Picker(
+      "Channels",
+      selection: Binding(
+        get: { model.selectedAudioMode?.channelCount },
+        set: { $0.map(model.selectAudioChannelCount) })
+    ) {
+      ForEach(model.audioChannelCounts, id: \.self) { channelCount in
+        Text(AudioMode.channelCountName(channelCount)).tag(Optional(channelCount))
+      }
+    }
+    .accessibilityIdentifier("Channels")
+    Picker(
+      "Bit depth",
+      selection: Binding(
+        get: { model.selectedAudioMode?.bitDepth }, set: { $0.map(model.selectAudioBitDepth) })
+    ) {
+      ForEach(model.audioBitDepths, id: \.self) { bitDepth in
+        Text(AudioMode.bitDepthName(bitDepth)).tag(Optional(bitDepth))
+      }
+    }
+    .accessibilityIdentifier("Bit depth")
   }
 }
 
