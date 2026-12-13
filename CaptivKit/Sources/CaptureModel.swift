@@ -287,6 +287,12 @@ public final class CaptureModel {
     recordingQuality = min(max(quality, 0), 100)
   }
 
+  /// The recording quality as a slider moves through it, rounded to a whole quality when set.
+  public var recordingQualitySliderValue: Double {
+    get { Double(recordingQuality) }
+    set { selectRecordingQuality(Int(newValue.rounded())) }
+  }
+
   /// Starts recording the playing inputs while not recording, or stops recording while recording.
   ///
   /// Nothing starts while no input plays.

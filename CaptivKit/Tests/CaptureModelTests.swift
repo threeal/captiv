@@ -570,6 +570,15 @@ private func makeModelWithEncodings(active: String) async -> CaptureModel {
   #expect(model.recordingQuality == 0)
 }
 
+@Test func recordingQualitySliderValueRoundsToWholeQuality() {
+  let model = makeModel()
+  #expect(model.recordingQualitySliderValue == 95)
+  model.recordingQualitySliderValue = 49.6
+  #expect(model.recordingQuality == 50)
+  model.recordingQualitySliderValue = 120
+  #expect(model.recordingQuality == 100)
+}
+
 @Test func showsVideoOnlyWithCameraAccessAndConnectedInput() async {
   let model = makeModel()
   #expect(!model.isShowingVideo)

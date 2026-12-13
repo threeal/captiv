@@ -81,14 +81,8 @@ struct SettingsPanel: View {
     Section("Recording") {
       LabeledContent("Quality") {
         HStack {
-          Slider(
-            value: Binding(
-              get: { Double(model.recordingQuality) },
-              set: { model.selectRecordingQuality(Int($0.rounded())) }
-            ),
-            in: 0...100
-          )
-          .accessibilityLabel("Quality")
+          Slider(value: Bindable(model).recordingQualitySliderValue, in: 0...100)
+            .accessibilityLabel("Quality")
           Text("\(model.recordingQuality)")
             .monospacedDigit()
             .frame(minWidth: 28, alignment: .trailing)
