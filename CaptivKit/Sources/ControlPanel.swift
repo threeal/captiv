@@ -44,7 +44,7 @@ struct ControlPanel: View {
   @ViewBuilder private var videoControls: some View {
     if model.canPlayVideo {
       HStack(spacing: 6) {
-        InputPicker(title: "Video input", selection: model.video)
+        InputPicker(title: "Video input", systemImage: "video.fill", selection: model.video)
         if model.video.availableID != nil {
           VideoModePicker(model: model)
         }
@@ -55,21 +55,32 @@ struct ControlPanel: View {
   @ViewBuilder private var audioControls: some View {
     if model.canPlayAudio {
       HStack(spacing: 12) {
-        InputPicker(title: "Audio input", selection: model.audio)
+        InputPicker(title: "Audio input", systemImage: "mic.fill", selection: model.audio)
         AudioLevelView(model: model)
       }
     }
   }
 }
 
-/// A compact picker of one kind of input, or none, labeled only for VoiceOver.
+/// A compact picker of one kind of input, or none, after a symbol of its kind, so pickers showing the same device name,
+/// such as a capture card's video and audio, can be told apart. The picker is labeled only for VoiceOver.
 ///
 /// While the selected input is disconnected, it stays listed last as a disabled entry, showing which one it waits for.
 private struct InputPicker: View {
   let title: String
+  let systemImage: String
   let selection: InputSelection
 
   var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: systemImage)
+        .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
+      picker
+    }
+  }
+
+  private var picker: some View {
     Picker(title, selection: Binding(get: { selection.selectedID }, set: { selection.select($0) }))
     {
       Text("None").tag(String?.none)
