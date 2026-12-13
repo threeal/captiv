@@ -51,6 +51,8 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: dimensions.width,
             AVVideoHeightKey: dimensions.height,
+            // Keeps fast motion and fine detail for editing later, well above the encoder's default of about 0.85.
+            AVVideoCompressionPropertiesKey: [AVVideoQualityKey: 0.95],
           ]
         )
         // Tells the writer the frames come live, so it doesn't hold video back waiting for audio to interleave.
