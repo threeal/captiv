@@ -129,4 +129,21 @@ nonisolated final class ContentViewUITests: XCTestCase {
     window.buttons[XCUIIdentifierCloseWindow].click()
     XCTAssert(app.wait(for: .notRunning, timeout: 10))
   }
+
+  @MainActor func testTogglingRecordingWithKey() {
+    let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
+
+    let picker = app.popUpButtons["Audio input"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
+    let indicator = app.descendants(matching: .any)["Recording"].firstMatch
+    XCTAssertFalse(indicator.exists)
+
+    app.typeKey("r", modifierFlags: [])
+    XCTAssert(indicator.waitForExistence(timeout: 5))
+    XCTAssertFalse(picker.isEnabled)
+
+    app.typeKey("r", modifierFlags: [])
+    XCTAssert(indicator.waitForNonExistence(timeout: 5))
+    XCTAssert(picker.isEnabled)
+  }
 }

@@ -64,6 +64,24 @@ final class RecordingCapturePlayback: CapturePlayback {
   }
 }
 
+/// Records which calls it got, and reports the given size, or nil to act as if the recording ended on its own.
+final class FakeRecorder: CaptureRecorder {
+  private(set) var calls: [String] = []
+  var bytes: Int64? = 0
+
+  func startRecording() {
+    calls.append("start")
+  }
+
+  func stopRecording() {
+    calls.append("stop")
+  }
+
+  func recordedBytes() -> Int64? {
+    bytes
+  }
+}
+
 /// Lists the given modes for each input ID, with the given active mode, and none for any other input.
 struct FakeVideoModes: VideoModeProvider {
   var modes: [String: [VideoMode]] = [:]

@@ -4,6 +4,7 @@ import SwiftUI
 /// and level meter, for each kind that can play.
 ///
 /// It lays them out in one row when the window is wide enough, or puts the audio controls in a second row otherwise.
+/// While recording, the controls are disabled, since the file keeps the inputs and video mode it started with.
 struct ControlPanel: View {
   let model: CaptureModel
 
@@ -24,6 +25,7 @@ struct ControlPanel: View {
       .padding(16)
       .glassEffect(in: .rect(cornerRadius: 24))
     }
+    .disabled(model.isRecording)
   }
 
   @ViewBuilder private var videoControls: some View {

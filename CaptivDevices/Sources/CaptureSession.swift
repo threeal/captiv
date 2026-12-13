@@ -2,13 +2,16 @@ import AVFoundation
 import AppKit
 import CaptivKit
 
-/// Captures from a real audio and video input, plays the audio through the Mac's default output, shows the video, and reports the audio's level.
+/// Captures from a real audio and video input, plays the audio through the Mac's default output, shows the video,
+/// reports the audio's level, and records both into a movie in the Movies folder.
 ///
 /// The video and audio are captured in separate sessions, each started and stopped on its own, so the picture shows
 /// as soon as it arrives instead of being held back to match the sound, which arrives later.
+/// Recording receives the same frames and samples through data outputs that stay in both sessions and keep delivering
+/// even while not recording, since enabling one on a running session reconfigures it and blanks the preview.
 /// Every change to the sessions runs on one serial queue, since starting a session blocks until it's running.
-public nonisolated final class CaptureSession: CapturePlayback, VideoPreview, AudioLevelSource,
-  @unchecked Sendable
+public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder, VideoPreview,
+  AudioLevelSource, @unchecked Sendable
 {
   private let videoSession = AVCaptureSession()
   private let audioSession = AVCaptureSession()
@@ -16,11 +19,24 @@ public nonisolated final class CaptureSession: CapturePlayback, VideoPreview, Au
   private let queue = DispatchQueue(label: "captiv.capture-session")
   private var audioInput: AVCaptureDeviceInput?
   private var videoInput: AVCaptureDeviceInput?
+  private let recorder = MovieRecorder()
 
   public init() {
     audioPreview.volume = 1
     if audioSession.canAddOutput(audioPreview) {
       audioSession.addOutput(audioPreview)
+    }
+    if videoSession.canAddOutput(recorder.videoOutput) {
+      videoSession.addOutput(recorder.videoOutput)
+    }
+    if audioSession.canAddOutput(recorder.audioOutput) {
+      audioSession.addOutput(recorder.audioOutput)
+    }
+    // Finishes any recording before Captiv quits, so the file is complete.
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.willTerminateNotification, object: nil, queue: nil
+    ) { [recorder] _ in
+      recorder.stopAndWait()
     }
   }
 
@@ -33,6 +49,32 @@ public nonisolated final class CaptureSession: CapturePlayback, VideoPreview, Au
 
   @MainActor public func makeView() -> NSView {
     PreviewLayerView(session: videoSession)
+  }
+
+  public func startRecording() {
+    queue.async {
+      let video = self.videoInput.flatMap { input in
+        self.videoSession.synchronizationClock.map {
+          (input.device.activeFormat.formatDescription, $0)
+        }
+      }
+      let audio = self.audioInput.flatMap { input in
+        self.audioSession.synchronizationClock.map {
+          (input.device.activeFormat.formatDescription, $0)
+        }
+      }
+      self.recorder.start(url: Self.newMovieURL(), video: video, audio: audio)
+    }
+  }
+
+  public func stopRecording() {
+    queue.async {
+      self.recorder.stop()
+    }
+  }
+
+  public func recordedBytes() -> Int64? {
+    recorder.recordedBytes()
   }
 
   public func level() -> Float? {
@@ -57,6 +99,20 @@ public nonisolated final class CaptureSession: CapturePlayback, VideoPreview, Au
     audioInput = replaceInput(audioInput, withDeviceID: deviceID, in: audioSession)
     audioSession.commitConfiguration()
     run(audioSession, while: audioInput != nil)
+  }
+
+  /// A new file in the user's Movies folder, named by the current time, such as "captiv-2026-12-13-21-04-11.mov".
+  ///
+  /// The real Movies folder is found through the user's home directory, since the sandbox points the usual lookup at
+  /// Captiv's own container.
+  private static func newMovieURL() -> URL {
+    let home =
+      getpwuid(getuid()).map { URL(fileURLWithPath: String(cString: $0.pointee.pw_dir)) }
+      ?? FileManager.default.homeDirectoryForCurrentUser
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
+    return home.appending(path: "Movies/captiv-\(formatter.string(from: Date())).mov")
   }
 
   /// Starts the session if it should run and isn't running, or stops it if it shouldn't.
