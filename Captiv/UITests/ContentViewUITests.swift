@@ -136,4 +136,13 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).click()
     XCTAssert(stop.waitForNonExistence(timeout: 5))
   }
+
+  @MainActor func testClosingWindowQuits() {
+    let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
+
+    let window = app.windows.firstMatch
+    XCTAssert(window.waitForExistence(timeout: 5))
+    window.buttons[XCUIIdentifierCloseWindow].click()
+    XCTAssert(app.wait(for: .notRunning, timeout: 10))
+  }
 }
