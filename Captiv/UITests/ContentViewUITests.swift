@@ -183,15 +183,27 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(app.wait(for: .notRunning, timeout: 10))
   }
 
-  @MainActor func testTogglingRecordingWithKeyAtChosenQuality() {
+  @MainActor func testChoosingRecordingQuality() {
+    let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
+
+    XCTAssert(app.popUpButtons["Audio input"].waitForExistence(timeout: 5))
+    let quality = app.sliders["Quality"]
+    let value = app.staticTexts["Quality value"]
+    XCTAssertEqual(value.value as? String, "95")
+
+    // The recording section may sit below the panel's visible part, so scroll it into view first.
+    app.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -1000)
+    XCTAssert(quality.isHittable)
+    quality.adjust(toNormalizedSliderPosition: 0.5)
+    XCTAssertEqual(value.value as? String, "50")
+  }
+
+  @MainActor func testTogglingRecordingWithKey() {
     let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
 
     let picker = app.popUpButtons["Audio input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
     let quality = app.sliders["Quality"]
-    XCTAssertEqual(app.staticTexts["Quality value"].value as? String, "95")
-    quality.adjust(toNormalizedSliderPosition: 0.5)
-    XCTAssertEqual(app.staticTexts["Quality value"].value as? String, "50")
 
     let indicator = app.descendants(matching: .any)["Recording"].firstMatch
     XCTAssertFalse(indicator.exists)
