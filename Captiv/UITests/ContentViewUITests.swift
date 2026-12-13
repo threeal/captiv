@@ -146,4 +146,16 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(indicator.waitForNonExistence(timeout: 5))
     XCTAssert(picker.isEnabled)
   }
+
+  @MainActor func testSavingScreenshotWithKey() {
+    let app = launch(["CAPTIV_VIDEO_INPUTS": "Capture Card"])
+
+    XCTAssert(app.popUpButtons["Video input"].waitForExistence(timeout: 5))
+    let confirmation = app.staticTexts["Screenshot saved"]
+    XCTAssertFalse(confirmation.exists)
+
+    app.typeKey("s", modifierFlags: [])
+    XCTAssert(confirmation.waitForExistence(timeout: 5))
+    XCTAssert(confirmation.waitForNonExistence(timeout: 5))
+  }
 }

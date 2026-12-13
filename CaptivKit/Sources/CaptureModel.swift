@@ -37,6 +37,9 @@ public final class CaptureModel {
   /// The size of the current recording so far, in bytes, as of the last ``sampleRecording()``.
   public private(set) var recordedBytes: Int64 = 0
 
+  /// How many screenshots have been saved, which grows with each one so it can be confirmed.
+  public private(set) var savedScreenshots = 0
+
   /// Whether the playing inputs are being recorded.
   public var isRecording: Bool {
     recordingStart != nil
@@ -69,6 +72,7 @@ public final class CaptureModel {
   private let videoModeProvider: any VideoModeProvider
   private let playback: any CapturePlayback
   private let recorder: any CaptureRecorder
+  private let screenshots: any ScreenshotSaver
   private let levelSource: any AudioLevelSource
   private let sleepBlocker: any SleepBlocker
   private let microphoneAccess: any CaptureAccess
@@ -80,6 +84,7 @@ public final class CaptureModel {
     videoModes videoModeProvider: any VideoModeProvider,
     playback: any CapturePlayback,
     recorder: any CaptureRecorder,
+    screenshots: any ScreenshotSaver,
     preview: any VideoPreview,
     levels levelSource: any AudioLevelSource,
     sleepBlocker: any SleepBlocker,
@@ -91,6 +96,7 @@ public final class CaptureModel {
     self.videoModeProvider = videoModeProvider
     self.playback = playback
     self.recorder = recorder
+    self.screenshots = screenshots
     self.preview = preview
     self.levelSource = levelSource
     self.sleepBlocker = sleepBlocker
@@ -144,6 +150,16 @@ public final class CaptureModel {
       recorder.startRecording()
       recordingStart = Date()
       recordedBytes = 0
+    }
+  }
+
+  /// Saves the playing video input's current frame as a screenshot, counting it once saved.
+  ///
+  /// Nothing is saved while no video input plays.
+  public func saveScreenshot() async {
+    guard playing.videoID != nil else { return }
+    if await screenshots.saveScreenshot() {
+      savedScreenshots += 1
     }
   }
 

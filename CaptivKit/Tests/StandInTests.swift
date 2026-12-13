@@ -45,3 +45,7 @@ import Testing
   #expect(recorder.recordedBytes() == 0)
   recorder.stopRecording()
 }
+
+@Test func inertScreenshotSaverReportsSaved() async {
+  #expect(await InertScreenshotSaver().saveScreenshot())
+}

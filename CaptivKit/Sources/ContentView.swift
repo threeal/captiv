@@ -6,6 +6,7 @@ import SwiftUI
 ///
 /// The controls hide once the mouse has been still for a while, and come back when it moves.
 /// Clicking the picture without dragging, or pressing H, hides or shows them at once.
+/// Pressing S saves a screenshot, confirmed briefly at the top.
 public struct ContentView: View {
   /// The Camera section of System Settings' Privacy & Security.
   private static let cameraSettingsURL = URL(
@@ -67,11 +68,17 @@ public struct ContentView: View {
           .padding([.horizontal, .bottom], 24)
           .transition(.opacity)
       }
-      if let start = model.recordingStart {
-        RecordingIndicator(model: model, start: start)
-          .frame(maxHeight: .infinity, alignment: .top)
-          .padding(.top, 16)
+      VStack(spacing: 8) {
+        if let start = model.recordingStart {
+          RecordingIndicator(model: model, start: start)
+        }
+        if model.savedScreenshots > 0 {
+          ScreenshotConfirmation()
+            .id(model.savedScreenshots)
+        }
       }
+      .frame(maxHeight: .infinity, alignment: .top)
+      .padding(.top, 16)
     }
     .animation(.easeInOut(duration: 0.25), value: controls.isVisible)
     .background {
@@ -80,6 +87,8 @@ public struct ContentView: View {
           .keyboardShortcut("h", modifiers: [])
         Button("Toggle Recording") { model.toggleRecording() }
           .keyboardShortcut("r", modifiers: [])
+        Button("Save Screenshot") { Task { await model.saveScreenshot() } }
+          .keyboardShortcut("s", modifiers: [])
       }
       .opacity(0)
       .accessibilityHidden(true)
@@ -160,6 +169,7 @@ private struct AccessMessage: View {
       videoModes: SampleVideoModes(),
       playback: SilentCapturePlayback(),
       recorder: InertRecorder(),
+      screenshots: InertScreenshotSaver(),
       preview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker(),
