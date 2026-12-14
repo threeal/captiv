@@ -4,6 +4,9 @@ import Observation
 /// Selects an audio and a video input, each in one of its modes, and plays them until stopped, keeping the Mac awake
 /// while either plays and tracking the audio's recent levels.
 ///
+/// The inputs, the mode chosen for each input, and the recording quality are kept between sessions in the given
+/// settings store, saved as they're chosen and restored by ``refresh()``.
+///
 /// Neither kind plays until ``checkAccess()`` finds its access allowed: microphone access for audio and camera access for video.
 @Observable
 public final class CaptureModel {
@@ -153,6 +156,10 @@ public final class CaptureModel {
   private let sleepBlocker: any SleepBlocker
   private let microphoneAccess: any CaptureAccess
   private let cameraAccess: any CaptureAccess
+  private let settingsStore: any SettingsStore
+
+  /// The settings as last saved, updated as they're chosen.
+  @ObservationIgnored private var settings: CaptureSettings
 
   public init(
     audioInputs: any CaptureInputProvider,
@@ -166,7 +173,8 @@ public final class CaptureModel {
     levels levelSource: any AudioLevelSource,
     sleepBlocker: any SleepBlocker,
     microphoneAccess: any CaptureAccess,
-    cameraAccess: any CaptureAccess
+    cameraAccess: any CaptureAccess,
+    settings settingsStore: any SettingsStore
   ) {
     audio = InputSelection(provider: audioInputs)
     video = InputSelection(provider: videoInputs)
@@ -180,13 +188,18 @@ public final class CaptureModel {
     self.sleepBlocker = sleepBlocker
     self.microphoneAccess = microphoneAccess
     self.cameraAccess = cameraAccess
+    self.settingsStore = settingsStore
+    settings = settingsStore.load()
+    recordingQuality = settings.recordingQuality.map { min(max($0, 0), 100) } ?? 95
     audio.onChange = { [weak self] in
       self?.updateAudioModes()
       self?.updatePlayback()
+      self?.saveSettings()
     }
     video.onChange = { [weak self] in
       self?.updateVideoModes()
       self?.updatePlayback()
+      self?.saveSettings()
     }
   }
 
@@ -199,10 +212,11 @@ public final class CaptureModel {
     updatePlayback()
   }
 
-  /// Lists the audio and video inputs again, selects the default of each, and plays them.
+  /// Lists the audio and video inputs again, selects the saved input of each, or its default when none was saved, and
+  /// plays them.
   public func refresh() {
-    audio.refresh()
-    video.refresh()
+    audio.refresh(restoring: settings.audioInput)
+    video.refresh(restoring: settings.videoInput)
     updateAudioModes()
     updateVideoModes()
     updatePlayback()
@@ -219,7 +233,11 @@ public final class CaptureModel {
   /// Plays the selected audio input in the mode with the given ID.
   public func selectAudioMode(_ modeID: String?) {
     selectedAudioModeID = modeID
+    if let inputID = audio.selectedID, let mode = selectedAudioMode {
+      settings.audioModes[inputID] = AudioModeSetting(mode)
+    }
     updatePlayback()
+    saveSettings()
   }
 
   /// Plays the selected audio input at the given sample rate, keeping the channels and bit depth as near as it offers.
@@ -252,7 +270,11 @@ public final class CaptureModel {
   /// Plays the selected video input in the mode with the given ID.
   public func selectVideoMode(_ modeID: String?) {
     selectedVideoModeID = modeID
+    if let inputID = video.selectedID, let mode = selectedVideoMode {
+      settings.videoModes[inputID] = VideoModeSetting(mode)
+    }
     updatePlayback()
+    saveSettings()
   }
 
   /// Plays the selected video input in the given encoding, keeping the resolution and frame rate as near as it offers.
@@ -285,6 +307,7 @@ public final class CaptureModel {
   /// Sets how much detail later recordings keep, kept between 0 and 100.
   public func selectRecordingQuality(_ quality: Int) {
     recordingQuality = min(max(quality, 0), 100)
+    saveSettings()
   }
 
   /// The recording quality as a slider moves through it, rounded to a whole quality when set.
@@ -356,30 +379,50 @@ public final class CaptureModel {
     sleepBlocker.setBlocking(next.audioID != nil || next.videoID != nil)
   }
 
-  /// Lists the selected audio input's modes and selects the one it's in now, unless they were already listed for it.
+  /// Lists the selected audio input's modes and selects the one closest to the mode last chosen for it, or the one it's
+  /// in now when none was chosen or none is close.
+  ///
+  /// The modes are listed again only when another input is selected, or when none were listed for it yet, such as
+  /// while it was disconnected.
   private func updateAudioModes() {
-    guard audio.selectedID != audioModesInputID else { return }
+    guard audio.selectedID != audioModesInputID || audioModes.isEmpty else { return }
     audioModesInputID = audio.selectedID
     if let inputID = audio.selectedID {
       audioModes = audioModeProvider.modes(ofInputID: inputID)
-      selectedAudioModeID = audioModeProvider.activeModeID(ofInputID: inputID)
+      selectedAudioModeID =
+        settings.audioModes[inputID]?.closest(in: audioModes)?.id
+        ?? audioModeProvider.activeModeID(ofInputID: inputID)
     } else {
       audioModes = []
       selectedAudioModeID = nil
     }
   }
 
-  /// Lists the selected video input's modes and selects the one it's in now, unless they were already listed for it.
+  /// Lists the selected video input's modes and selects the one closest to the mode last chosen for it, or the one it's
+  /// in now when none was chosen or none is close.
+  ///
+  /// The modes are listed again only when another input is selected, or when none were listed for it yet, such as
+  /// while it was disconnected.
   private func updateVideoModes() {
-    guard video.selectedID != videoModesInputID else { return }
+    guard video.selectedID != videoModesInputID || videoModes.isEmpty else { return }
     videoModesInputID = video.selectedID
     if let inputID = video.selectedID {
       videoModes = videoModeProvider.modes(ofInputID: inputID)
-      selectedVideoModeID = videoModeProvider.activeModeID(ofInputID: inputID)
+      selectedVideoModeID =
+        settings.videoModes[inputID]?.closest(in: videoModes)?.id
+        ?? videoModeProvider.activeModeID(ofInputID: inputID)
     } else {
       videoModes = []
       selectedVideoModeID = nil
     }
+  }
+
+  /// Saves the chosen inputs and recording quality, along with the modes chosen for each input.
+  private func saveSettings() {
+    settings.audioInput = audio.setting
+    settings.videoInput = video.setting
+    settings.recordingQuality = recordingQuality
+    settingsStore.save(settings)
   }
 
   private func stopRecording() {

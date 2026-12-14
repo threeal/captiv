@@ -101,9 +101,14 @@ final class FakeScreenshotSaver: ScreenshotSaver {
 }
 
 /// Lists the given modes for each input ID, with the given active mode, and none for any other input.
-struct FakeVideoModes: VideoModeProvider {
-  var modes: [String: [VideoMode]] = [:]
-  var active: [String: String] = [:]
+final class FakeVideoModes: VideoModeProvider {
+  var modes: [String: [VideoMode]]
+  var active: [String: String]
+
+  init(modes: [String: [VideoMode]] = [:], active: [String: String] = [:]) {
+    self.modes = modes
+    self.active = active
+  }
 
   func modes(ofInputID inputID: String) -> [VideoMode] {
     modes[inputID] ?? []
@@ -115,9 +120,14 @@ struct FakeVideoModes: VideoModeProvider {
 }
 
 /// Lists the given audio modes for each input ID, with the given active mode, and none for any other input.
-struct FakeAudioModes: AudioModeProvider {
-  var modes: [String: [AudioMode]] = [:]
-  var active: [String: String] = [:]
+final class FakeAudioModes: AudioModeProvider {
+  var modes: [String: [AudioMode]]
+  var active: [String: String]
+
+  init(modes: [String: [AudioMode]] = [:], active: [String: String] = [:]) {
+    self.modes = modes
+    self.active = active
+  }
 
   func modes(ofInputID inputID: String) -> [AudioMode] {
     modes[inputID] ?? []
@@ -157,6 +167,23 @@ final class FakeCaptureAccess: CaptureAccess {
 
   func requestAccess() async -> Bool {
     allowed
+  }
+}
+
+/// Starts with the given settings and keeps the last ones saved.
+final class MemorySettingsStore: SettingsStore {
+  private(set) var saved: CaptureSettings
+
+  init(_ settings: CaptureSettings = CaptureSettings()) {
+    saved = settings
+  }
+
+  func load() -> CaptureSettings {
+    saved
+  }
+
+  func save(_ settings: CaptureSettings) {
+    saved = settings
   }
 }
 
