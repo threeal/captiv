@@ -30,6 +30,7 @@ private func makeDefaults(json: String) -> UserDefaults {
     cameraPlacement: CameraPlacement(x: 0, y: 0.5, width: 0.4),
     audioModes: ["mic": AudioModeSetting(mono)],
     videoModes: ["card": VideoModeSetting(fast)],
+    cameraModes: ["cam": VideoModeSetting(small)],
     recordingQuality: 40
   )
   let defaults = makeDefaults()
@@ -55,6 +56,7 @@ private func makeDefaults(json: String) -> UserDefaults {
         "cameraPlacement": ["x": 0, "y": 0.5, "width": 0.4],
         "audioModes": [:],
         "videoModes": [:],
+        "cameraModes": [:],
         "recordingQuality": 40,
       ] as NSDictionary
   )

@@ -29,6 +29,20 @@ struct SettingsPanel: View {
       if model.canShowCamera {
         Section("Camera") {
           InputPicker(title: "Camera", selection: model.camera)
+          if let mode = model.selectedCameraMode {
+            // Stays showing the remembered mode while the camera is disconnected, to be shown again once it reconnects.
+            VideoModePickers(
+              identifierPrefix: "Camera",
+              mode: mode,
+              encodings: model.cameraEncodings,
+              resolutions: model.cameraResolutions,
+              frameRates: model.cameraFrameRates,
+              selectEncoding: model.selectCameraEncoding,
+              selectResolution: model.selectCameraResolution,
+              selectFrameRate: model.selectCameraFrameRate
+            )
+            .disabled(model.camera.missingInput != nil)
+          }
         }
       }
       if model.canPlayAudio || model.canPlayVideo {
@@ -52,10 +66,18 @@ struct SettingsPanel: View {
     } else if model.canPlayVideo {
       Section("Video") {
         InputPicker(title: "Video input", selection: model.video)
-        if model.selectedVideoMode != nil {
+        if let mode = model.selectedVideoMode {
           // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
-          VideoModePickers(model: model)
-            .disabled(model.video.missingInput != nil)
+          VideoModePickers(
+            mode: mode,
+            encodings: model.videoEncodings,
+            resolutions: model.videoResolutions,
+            frameRates: model.videoFrameRates,
+            selectEncoding: model.selectVideoEncoding,
+            selectResolution: model.selectVideoResolution,
+            selectFrameRate: model.selectVideoFrameRate
+          )
+          .disabled(model.video.missingInput != nil)
         }
       }
     }
@@ -125,42 +147,44 @@ private struct InputPicker: View {
   }
 }
 
-/// Pickers of the selected video mode's encoding, then resolution, then frame rate, each listing only what the choices
-/// before it offer.
+/// Pickers of a video mode's encoding, then resolution, then frame rate, each listing only what the choices before it
+/// offer.
 private struct VideoModePickers: View {
-  let model: CaptureModel
+  /// Comes before each picker's accessibility identifier, telling apart pickers of different sources, if given.
+  var identifierPrefix: String?
+
+  let mode: VideoMode
+  let encodings: [String]
+  let resolutions: [VideoResolution]
+  let frameRates: [Double]
+  let selectEncoding: @MainActor (String) -> Void
+  let selectResolution: @MainActor (VideoResolution) -> Void
+  let selectFrameRate: @MainActor (Double) -> Void
 
   var body: some View {
-    Picker(
-      "Encoding",
-      selection: Binding(
-        get: { model.selectedVideoMode?.encoding }, set: { $0.map(model.selectVideoEncoding) })
-    ) {
-      ForEach(model.videoEncodings, id: \.self) { encoding in
-        Text(encoding).tag(Optional(encoding))
+    Picker("Encoding", selection: Binding(get: { mode.encoding }, set: selectEncoding)) {
+      ForEach(encodings, id: \.self) { encoding in
+        Text(encoding).tag(encoding)
       }
     }
-    .accessibilityIdentifier("Encoding")
-    Picker(
-      "Resolution",
-      selection: Binding(
-        get: { model.selectedVideoMode?.resolution }, set: { $0.map(model.selectVideoResolution) })
-    ) {
-      ForEach(model.videoResolutions, id: \.self) { resolution in
-        Text(resolution.name).tag(Optional(resolution))
+    .accessibilityIdentifier(identifier("Encoding"))
+    Picker("Resolution", selection: Binding(get: { mode.resolution }, set: selectResolution)) {
+      ForEach(resolutions, id: \.self) { resolution in
+        Text(resolution.name).tag(resolution)
       }
     }
-    .accessibilityIdentifier("Resolution")
-    Picker(
-      "Frame rate",
-      selection: Binding(
-        get: { model.selectedVideoMode?.frameRate }, set: { $0.map(model.selectVideoFrameRate) })
-    ) {
-      ForEach(model.videoFrameRates, id: \.self) { frameRate in
-        Text(VideoMode.frameRateName(frameRate)).tag(Optional(frameRate))
+    .accessibilityIdentifier(identifier("Resolution"))
+    Picker("Frame rate", selection: Binding(get: { mode.frameRate }, set: selectFrameRate)) {
+      ForEach(frameRates, id: \.self) { frameRate in
+        Text(VideoMode.frameRateName(frameRate)).tag(frameRate)
       }
     }
-    .accessibilityIdentifier("Frame rate")
+    .accessibilityIdentifier(identifier("Frame rate"))
+  }
+
+  /// The given picker's identifier, after the prefix, such as "Camera frame rate", if there is one.
+  private func identifier(_ name: String) -> String {
+    identifierPrefix.map { "\($0) \(name.lowercased())" } ?? name
   }
 }
 

@@ -4,11 +4,11 @@ import Observation
 /// Selects an audio and a video input, each in one of its modes, and plays them until stopped, keeping the Mac awake
 /// while either plays and tracking the audio's recent levels.
 ///
-/// A camera can also be selected, shown on its own in the mode it's in, apart from the inputs that play and record, and
+/// A camera can also be selected, shown on its own in one of its modes, apart from the inputs that play and record, and
 /// placed anywhere on the picture.
 ///
-/// The inputs, the camera and its placement, the mode chosen for each input, and the recording quality are kept between sessions in the given
-/// settings store, saved as they're chosen and restored by ``refresh()``.
+/// The inputs, the camera and its placement, the mode chosen for each input and camera, and the recording quality are
+/// kept between sessions in the given settings store, saved as they're chosen and restored by ``refresh()``.
 ///
 /// Neither kind plays until ``checkAccess()`` finds its access allowed: microphone access for audio and camera access for video.
 @Observable
@@ -100,11 +100,37 @@ public final class CaptureModel {
     hasCameraAccess == true && camera.availableID != nil
   }
 
-  /// The width of the selected camera's picture over its height, in the mode it's in, or 16:9 when that mode isn't
+  /// The width of the selected camera's picture over its height, in the mode it plays in, or 16:9 when that mode isn't
   /// known.
   public var cameraAspectRatio: Double {
-    guard let cameraMode else { return 16 / 9 }
-    return Double(cameraMode.width) / Double(cameraMode.height)
+    guard let mode = selectedCameraMode else { return 16 / 9 }
+    return Double(mode.width) / Double(mode.height)
+  }
+
+  /// The modes the selected camera provides, or none while no camera is selected.
+  public private(set) var cameraModes: [VideoMode] = []
+
+  /// The ID of the mode the selected camera plays in.
+  public private(set) var selectedCameraModeID: String?
+
+  /// The mode the selected camera plays in, if it's one of its listed modes.
+  public var selectedCameraMode: VideoMode? {
+    cameraModes.first { $0.id == selectedCameraModeID }
+  }
+
+  /// The video encodings the selected camera provides, in the order it lists them.
+  public var cameraEncodings: [String] {
+    cameraModes.encodings
+  }
+
+  /// The resolutions the selected camera mode's encoding comes in, largest first.
+  public var cameraResolutions: [VideoResolution] {
+    selectedCameraMode.map(cameraModes.resolutions) ?? []
+  }
+
+  /// The frame rates the selected camera mode's encoding and resolution come in, fastest first.
+  public var cameraFrameRates: [Double] {
+    selectedCameraMode.map(cameraModes.frameRates) ?? []
   }
 
   /// The mode the selected audio input plays in, if it's one of its listed modes.
@@ -135,27 +161,17 @@ public final class CaptureModel {
 
   /// The video encodings the selected video input provides, in the order it lists them.
   public var videoEncodings: [String] {
-    videoModes.map(\.encoding).reduce(into: []) { encodings, encoding in
-      if !encodings.contains(encoding) {
-        encodings.append(encoding)
-      }
-    }
+    videoModes.encodings
   }
 
   /// The resolutions the selected video mode's encoding comes in, largest first.
   public var videoResolutions: [VideoResolution] {
-    guard let mode = selectedVideoMode else { return [] }
-    return Set(videoModes.filter { $0.encoding == mode.encoding }.map(\.resolution))
-      .sorted { $0.pixelCount > $1.pixelCount }
+    selectedVideoMode.map(videoModes.resolutions) ?? []
   }
 
   /// The frame rates the selected video mode's encoding and resolution come in, fastest first.
   public var videoFrameRates: [Double] {
-    guard let mode = selectedVideoMode else { return [] }
-    return Set(
-      videoModes.filter { $0.encoding == mode.encoding && $0.resolution == mode.resolution }
-        .map(\.frameRate)
-    ).sorted(by: >)
+    selectedVideoMode.map(videoModes.frameRates) ?? []
   }
 
   /// The mode the selected video input plays in, if it's one of its listed modes.
@@ -182,11 +198,8 @@ public final class CaptureModel {
 
   @ObservationIgnored private var showingCamera: ShowingCamera?
 
-  /// The mode the selected camera is in, if it's one of its listed modes.
-  private var cameraMode: VideoMode?
-
-  /// The camera ``cameraMode`` was found for, so it's only found again when another one is selected.
-  @ObservationIgnored private var cameraModeInputID: String?
+  /// The camera ``cameraModes`` were listed for, so they're only listed again when another one is selected.
+  @ObservationIgnored private var cameraModesInputID: String?
 
   /// The video input ``videoModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var videoModesInputID: String?
@@ -257,7 +270,7 @@ public final class CaptureModel {
       self?.saveSettings()
     }
     camera.onChange = { [weak self] in
-      self?.updateCameraMode()
+      self?.updateCameraModes()
       self?.updateCameraPlayback()
       self?.saveSettings()
     }
@@ -283,7 +296,7 @@ public final class CaptureModel {
     camera.refresh(restoring: settings.cameraInput ?? .noInput)
     updateAudioModes()
     updateVideoModes()
-    updateCameraMode()
+    updateCameraModes()
     updatePlayback()
     updateCameraPlayback()
   }
@@ -378,6 +391,43 @@ public final class CaptureModel {
     saveSettings()
   }
 
+  /// Shows the selected camera in the mode with the given ID.
+  public func selectCameraMode(_ modeID: String?) {
+    selectedCameraModeID = modeID
+    if let inputID = camera.selectedID, let mode = selectedCameraMode {
+      settings.cameraModes[inputID] = VideoModeSetting(mode)
+    }
+    updateCameraPlayback()
+    saveSettings()
+  }
+
+  /// Shows the selected camera in the given encoding, keeping the resolution and frame rate as near as it offers.
+  public func selectCameraEncoding(_ encoding: String) {
+    guard let mode = selectedCameraMode else { return }
+    selectCameraMode(
+      cameraModes.closest(
+        encoding: encoding, resolution: mode.resolution, frameRate: mode.frameRate)?.id
+    )
+  }
+
+  /// Shows the selected camera at the given resolution, keeping the frame rate as near as it offers.
+  public func selectCameraResolution(_ resolution: VideoResolution) {
+    guard let mode = selectedCameraMode else { return }
+    selectCameraMode(
+      cameraModes.closest(
+        encoding: mode.encoding, resolution: resolution, frameRate: mode.frameRate)?.id
+    )
+  }
+
+  /// Shows the selected camera at the given frame rate.
+  public func selectCameraFrameRate(_ frameRate: Double) {
+    guard let mode = selectedCameraMode else { return }
+    selectCameraMode(
+      cameraModes.closest(
+        encoding: mode.encoding, resolution: mode.resolution, frameRate: frameRate)?.id
+    )
+  }
+
   /// Sets how much detail later recordings keep, kept between 0 and 100.
   public func selectRecordingQuality(_ quality: Int) {
     recordingQuality = min(max(quality, 0), 100)
@@ -457,22 +507,28 @@ public final class CaptureModel {
   private func updateCameraPlayback() {
     let next =
       hasCameraAccess == true
-      ? camera.availableID.map { ShowingCamera(id: $0, modeID: cameraMode?.id) } : nil
+      ? camera.availableID.map { ShowingCamera(id: $0, modeID: selectedCameraModeID) } : nil
     guard next != showingCamera else { return }
     showingCamera = next
     cameraPlayback.play(cameraInputID: next?.id, modeID: next?.modeID)
   }
 
-  /// Finds the mode the selected camera is in, so it shows in that mode with its picture's shape.
+  /// Lists the selected camera's modes and selects the one closest to the mode last chosen for it, or the one it's in
+  /// now when none was chosen or none is close.
   ///
-  /// The mode is found again only when another camera is selected, or when none was found for it yet, such as while
-  /// it was disconnected.
-  private func updateCameraMode() {
-    guard camera.selectedID != cameraModeInputID || cameraMode == nil else { return }
-    cameraModeInputID = camera.selectedID
-    cameraMode = camera.selectedID.flatMap { inputID in
-      let activeID = videoModeProvider.activeModeID(ofInputID: inputID)
-      return videoModeProvider.modes(ofInputID: inputID).first { $0.id == activeID }
+  /// The modes are listed again only when another camera is selected, or when none were listed for it yet, such as
+  /// while it was disconnected.
+  private func updateCameraModes() {
+    guard camera.selectedID != cameraModesInputID || cameraModes.isEmpty else { return }
+    cameraModesInputID = camera.selectedID
+    if let inputID = camera.selectedID {
+      cameraModes = videoModeProvider.modes(ofInputID: inputID)
+      selectedCameraModeID =
+        settings.cameraModes[inputID]?.closest(in: cameraModes)?.id
+        ?? videoModeProvider.activeModeID(ofInputID: inputID)
+    } else {
+      cameraModes = []
+      selectedCameraModeID = nil
     }
   }
 

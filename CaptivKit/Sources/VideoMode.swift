@@ -45,6 +45,29 @@ public struct VideoResolution: Hashable {
 }
 
 extension [VideoMode] {
+  /// The encodings of the modes, in the order they're listed.
+  var encodings: [String] {
+    map(\.encoding).reduce(into: []) { encodings, encoding in
+      if !encodings.contains(encoding) {
+        encodings.append(encoding)
+      }
+    }
+  }
+
+  /// The resolutions the given mode's encoding comes in, largest first.
+  func resolutions(matching mode: VideoMode) -> [VideoResolution] {
+    Set(filter { $0.encoding == mode.encoding }.map(\.resolution))
+      .sorted { $0.pixelCount > $1.pixelCount }
+  }
+
+  /// The frame rates the given mode's encoding and resolution come in, fastest first.
+  func frameRates(matching mode: VideoMode) -> [Double] {
+    Set(
+      filter { $0.encoding == mode.encoding && $0.resolution == mode.resolution }.map(\.frameRate)
+    )
+    .sorted(by: >)
+  }
+
   /// The mode in the given encoding closest to the given resolution and frame rate.
   ///
   /// It keeps the resolution when the encoding has it, or takes the encoding's largest one otherwise, then takes the

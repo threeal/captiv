@@ -117,21 +117,47 @@ nonisolated final class ContentViewUITests: XCTestCase {
       "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"
     ])
 
+    // Leaves the video input's mode pickers out, so the camera's fit in the panel.
+    let videoPicker = app.popUpButtons["Video input"]
+    XCTAssert(videoPicker.waitForExistence(timeout: 5))
+    videoPicker.click()
+    videoPicker.menuItems["None"].click()
+
     let picker = app.popUpButtons["Camera"]
-    XCTAssert(picker.waitForExistence(timeout: 5))
     XCTAssertEqual(picker.value as? String, "None")
     let preview = app.descendants(matching: .any)["Camera preview"].firstMatch
     XCTAssertFalse(preview.exists)
+    let encoding = app.popUpButtons["Camera encoding"]
+    let resolution = app.popUpButtons["Camera resolution"]
+    let frameRate = app.popUpButtons["Camera frame rate"]
+    XCTAssertFalse(encoding.exists)
 
     picker.click()
     picker.menuItems["FaceTime HD Camera"].click()
     XCTAssertEqual(picker.value as? String, "FaceTime HD Camera")
     XCTAssert(preview.waitForExistence(timeout: 5))
+    XCTAssertEqual(encoding.value as? String, "YUV 4:2:0")
+    XCTAssertEqual(resolution.value as? String, "1920×1080")
+    XCTAssertEqual(frameRate.value as? String, "60 fps")
+
+    frameRate.click()
+    frameRate.menuItems["30 fps"].click()
+    XCTAssertEqual(frameRate.value as? String, "30 fps")
+
+    encoding.click()
+    encoding.menuItems["MJPEG"].click()
+    XCTAssertEqual(encoding.value as? String, "MJPEG")
+
+    resolution.click()
+    resolution.menuItems["1280×720"].click()
+    XCTAssertEqual(resolution.value as? String, "1280×720")
+    XCTAssertEqual(frameRate.value as? String, "60 fps")
 
     picker.click()
     picker.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")
     XCTAssert(preview.waitForNonExistence(timeout: 5))
+    XCTAssertFalse(encoding.exists)
   }
 
   @MainActor func testMovingResizingAndClickingCameraPreview() {
