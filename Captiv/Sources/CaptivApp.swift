@@ -6,10 +6,17 @@ import SwiftUI
 @main
 struct CaptivApp: App {
   @State private var model = makeCaptureModel()
+  @State private var panel = PanelVisibility(pointerHideDelay: pointerHideDelay())
 
   var body: some Scene {
     Window("Captiv", id: "viewer") {
-      ContentView(model: model, controlsHideDelay: controlsHideDelay())
+      ContentView(model: model, panel: panel)
+    }
+    .commands {
+      CommandGroup(replacing: .appSettings) {
+        Button("Settings…") { panel.show() }
+          .keyboardShortcut(",")
+      }
     }
     .windowStyle(.hiddenTitleBar)
     .windowBackgroundDragBehavior(.enabled)
@@ -28,6 +35,7 @@ private func makeCaptureModel() -> CaptureModel {
     return CaptureModel(
       audioInputs: StaticCaptureInputs(list: audioList ?? ""),
       videoInputs: StaticCaptureInputs(list: videoList ?? ""),
+      audioModes: SampleAudioModes(),
       videoModes: SampleVideoModes(),
       playback: SilentCapturePlayback(),
       recorder: InertRecorder(),
@@ -44,6 +52,7 @@ private func makeCaptureModel() -> CaptureModel {
   return CaptureModel(
     audioInputs: CaptureInputDiscovery.audio,
     videoInputs: CaptureInputDiscovery.video,
+    audioModes: AudioModeDiscovery(),
     videoModes: VideoModeDiscovery(),
     playback: session,
     recorder: session,
@@ -56,9 +65,10 @@ private func makeCaptureModel() -> CaptureModel {
   )
 }
 
-/// How long the controls wait before hiding: 3 seconds, unless the UI tests give another number of seconds in `CAPTIV_CONTROLS_HIDE_DELAY`.
-private func controlsHideDelay() -> Duration {
-  let seconds = ProcessInfo.processInfo.environment["CAPTIV_CONTROLS_HIDE_DELAY"].flatMap(
+/// How long the pointer stays still before hiding while the panel is hidden: 3 seconds, unless the UI tests give another
+/// number of seconds in `CAPTIV_POINTER_HIDE_DELAY`.
+private func pointerHideDelay() -> Duration {
+  let seconds = ProcessInfo.processInfo.environment["CAPTIV_POINTER_HIDE_DELAY"].flatMap(
     Double.init)
   return .seconds(seconds ?? 3)
 }

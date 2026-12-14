@@ -45,6 +45,11 @@ public final class InputSelection {
     inputs + (missingInput.map { [$0] } ?? [])
   }
 
+  /// The input's name as a picker shows it, noting when it's the selected one waiting to reconnect.
+  public func pickerName(of input: CaptureInput) -> String {
+    input.id == missingInput?.id ? "\(input.name) (disconnected)" : input.name
+  }
+
   /// Lists the inputs again and selects the default one, or the first one when the default isn't listed, without calling ``onChange``.
   func refresh() {
     inputs = provider.inputs()

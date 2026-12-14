@@ -160,3 +160,14 @@ private func makeSelection(_ inputs: FakeCaptureInputs) -> (InputSelection, () -
   await selection.watch()
   #expect(selection.selectedID == "card")
 }
+
+@Test func pickerNameNotesDisconnectedInput() async {
+  let inputs = FakeCaptureInputs(list: [card, microphone], defaultID: "card")
+  let selection = InputSelection(provider: inputs)
+  selection.refresh()
+  #expect(selection.pickerName(of: card) == "Capture Card")
+  inputs.change(to: [microphone], defaultID: "mic")
+  await selection.watch()
+  #expect(selection.pickerName(of: card) == "Capture Card (disconnected)")
+  #expect(selection.pickerName(of: microphone) == "MacBook Air Microphone")
+}

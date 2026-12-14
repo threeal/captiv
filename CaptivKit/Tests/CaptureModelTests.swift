@@ -5,6 +5,7 @@ import Testing
 private func makeModel(
   audioInputs: FakeCaptureInputs = FakeCaptureInputs(list: [microphone], defaultID: "mic"),
   videoInputs: FakeCaptureInputs = FakeCaptureInputs(list: [camera], defaultID: "cam"),
+  audioModes: FakeAudioModes = FakeAudioModes(),
   videoModes: FakeVideoModes = FakeVideoModes(),
   playback: RecordingCapturePlayback = RecordingCapturePlayback(),
   recorder: FakeRecorder = FakeRecorder(),
@@ -17,6 +18,7 @@ private func makeModel(
   CaptureModel(
     audioInputs: audioInputs,
     videoInputs: videoInputs,
+    audioModes: audioModes,
     videoModes: videoModes,
     playback: playback,
     recorder: recorder,
@@ -412,4 +414,240 @@ private let cardAndCameraModes = FakeVideoModes(
   await model.saveScreenshot()
   #expect(screenshots.saves == 0)
   #expect(model.savedScreenshots == 0)
+}
+
+/// Audio modes for the microphone, starting in stereo, and for the card, starting in mono.
+private let microphoneAndCardAudioModes = FakeAudioModes(
+  modes: ["mic": [stereo, mono], "card": [mono]],
+  active: ["mic": "stereo", "card": "mono"]
+)
+
+@Test func refreshListsSelectedAudioInputsModesAndPlaysItsActiveOne() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(audioModes: microphoneAndCardAudioModes, playback: playback)
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.audioModes == [stereo, mono])
+  #expect(model.selectedAudioModeID == "stereo")
+  #expect(playback.played == [Played(audio: "mic", video: "cam", audioMode: "stereo")])
+}
+
+@Test func selectingAudioModePlaysIt() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(audioModes: microphoneAndCardAudioModes, playback: playback)
+  await model.checkAccess()
+  model.refresh()
+  model.selectAudioMode("mono")
+  #expect(playback.played.last == Played(audio: "mic", video: "cam", audioMode: "mono"))
+}
+
+@Test func selectingAnotherAudioInputPlaysItsActiveMode() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    audioInputs: FakeCaptureInputs(list: [microphone, card], defaultID: "mic"),
+    audioModes: microphoneAndCardAudioModes,
+    playback: playback
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.audio.select("card")
+  #expect(model.audioModes == [mono])
+  #expect(playback.played.last == Played(audio: "card", video: "cam", audioMode: "mono"))
+  model.audio.select("card")
+  #expect(model.audioModes == [mono])
+}
+
+@Test func selectingNoAudioInputClearsModes() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(audioModes: microphoneAndCardAudioModes, playback: playback)
+  await model.checkAccess()
+  model.refresh()
+  model.audio.select(nil)
+  #expect(model.audioModes.isEmpty)
+  #expect(model.selectedAudioModeID == nil)
+  #expect(playback.played.last == Played(audio: nil, video: "cam"))
+}
+
+private let yuv1080p60 = VideoMode(
+  id: "yuv1080p60", encoding: "YUV", width: 1920, height: 1080, frameRate: 60)
+private let yuv1080p30 = VideoMode(
+  id: "yuv1080p30", encoding: "YUV", width: 1920, height: 1080, frameRate: 30)
+private let yuv720p60 = VideoMode(
+  id: "yuv720p60", encoding: "YUV", width: 1280, height: 720, frameRate: 60)
+private let mjpeg1080p30 = VideoMode(
+  id: "mjpeg1080p30", encoding: "MJPEG", width: 1920, height: 1080, frameRate: 30)
+private let mjpeg720p60 = VideoMode(
+  id: "mjpeg720p60", encoding: "MJPEG", width: 1280, height: 720, frameRate: 60)
+private let mjpeg720p50 = VideoMode(
+  id: "mjpeg720p50", encoding: "MJPEG", width: 1280, height: 720, frameRate: 50)
+private let h264720p30 = VideoMode(
+  id: "h264720p30", encoding: "H.264", width: 1280, height: 720, frameRate: 30)
+
+/// A model whose camera offers modes in three encodings, playing the given one.
+private func makeModelWithEncodings(active: String) async -> CaptureModel {
+  let model = makeModel(
+    videoModes: FakeVideoModes(
+      modes: [
+        "cam": [
+          yuv720p60, yuv1080p30, yuv1080p60, mjpeg720p50, mjpeg1080p30, mjpeg720p60, h264720p30,
+        ]
+      ],
+      active: ["cam": active]
+    )
+  )
+  await model.checkAccess()
+  model.refresh()
+  return model
+}
+
+@Test func videoModePartsListWhatTheChoicesBeforeThemOffer() async {
+  let model = await makeModelWithEncodings(active: "yuv1080p60")
+  #expect(model.selectedVideoMode == yuv1080p60)
+  #expect(model.videoEncodings == ["YUV", "MJPEG", "H.264"])
+  #expect(
+    model.videoResolutions == [
+      VideoResolution(width: 1920, height: 1080), VideoResolution(width: 1280, height: 720),
+    ])
+  #expect(model.videoFrameRates == [60, 30])
+}
+
+@Test func selectingEncodingKeepsResolutionAndNearestFrameRate() async {
+  let model = await makeModelWithEncodings(active: "yuv1080p60")
+  model.selectVideoEncoding("MJPEG")
+  #expect(model.selectedVideoModeID == "mjpeg1080p30")
+}
+
+@Test func selectingEncodingWithoutResolutionTakesItsLargest() async {
+  let model = await makeModelWithEncodings(active: "yuv1080p60")
+  model.selectVideoEncoding("H.264")
+  #expect(model.selectedVideoModeID == "h264720p30")
+}
+
+@Test func selectingResolutionTakesNearestFrameRate() async {
+  let model = await makeModelWithEncodings(active: "mjpeg1080p30")
+  model.selectVideoFrameRate(30)
+  model.selectVideoResolution(VideoResolution(width: 1280, height: 720))
+  #expect(model.selectedVideoModeID == "mjpeg720p50")
+  model.selectVideoFrameRate(60)
+  #expect(model.selectedVideoModeID == "mjpeg720p60")
+}
+
+@Test func selectingFrameRateKeepsEncodingAndResolution() async {
+  let model = await makeModelWithEncodings(active: "yuv1080p60")
+  model.selectVideoFrameRate(30)
+  #expect(model.selectedVideoModeID == "yuv1080p30")
+}
+
+@Test func videoModePartsNeedASelectedMode() async {
+  let model = makeModel()
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.selectedVideoMode == nil)
+  #expect(model.videoResolutions.isEmpty)
+  #expect(model.videoFrameRates.isEmpty)
+  model.selectVideoEncoding("YUV")
+  model.selectVideoResolution(VideoResolution(width: 1920, height: 1080))
+  model.selectVideoFrameRate(60)
+  #expect(model.selectedVideoModeID == nil)
+}
+
+@Test func recordingStartsAtSelectedQuality() async {
+  let recorder = FakeRecorder()
+  let model = makeModel(recorder: recorder)
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.recordingQuality == 95)
+  model.selectRecordingQuality(40)
+  model.toggleRecording()
+  #expect(recorder.qualities == [0.4])
+}
+
+@Test func recordingQualityStaysBetweenZeroAndHundred() {
+  let model = makeModel()
+  model.selectRecordingQuality(140)
+  #expect(model.recordingQuality == 100)
+  model.selectRecordingQuality(-5)
+  #expect(model.recordingQuality == 0)
+}
+
+@Test func recordingQualitySliderValueRoundsToWholeQuality() {
+  let model = makeModel()
+  #expect(model.recordingQualitySliderValue == 95)
+  model.recordingQualitySliderValue = 49.6
+  #expect(model.recordingQuality == 50)
+  model.recordingQualitySliderValue = 120
+  #expect(model.recordingQuality == 100)
+}
+
+@Test func showsVideoOnlyWithCameraAccessAndConnectedInput() async {
+  let model = makeModel()
+  #expect(!model.isShowingVideo)
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.isShowingVideo)
+  model.video.select(nil)
+  #expect(!model.isShowingVideo)
+}
+
+private let rate48Stereo16 = AudioMode(
+  id: "48-stereo-16", sampleRate: 48000, channelCount: 2, bitDepth: 16)
+private let rate48Stereo24 = AudioMode(
+  id: "48-stereo-24", sampleRate: 48000, channelCount: 2, bitDepth: 24)
+private let rate48Mono16 = AudioMode(
+  id: "48-mono-16", sampleRate: 48000, channelCount: 1, bitDepth: 16)
+private let rate96Mono32 = AudioMode(
+  id: "96-mono-32", sampleRate: 96000, channelCount: 1, bitDepth: 32)
+
+/// A model whose microphone offers modes at two sample rates, playing the given one.
+private func makeModelWithAudioModes(active: String) async -> CaptureModel {
+  let model = makeModel(
+    audioModes: FakeAudioModes(
+      modes: ["mic": [rate48Mono16, rate48Stereo16, rate96Mono32, rate48Stereo24]],
+      active: ["mic": active]
+    )
+  )
+  await model.checkAccess()
+  model.refresh()
+  return model
+}
+
+@Test func audioModePartsListWhatTheChoicesBeforeThemOffer() async {
+  let model = await makeModelWithAudioModes(active: "48-stereo-16")
+  #expect(model.selectedAudioMode == rate48Stereo16)
+  #expect(model.audioSampleRates == [96000, 48000])
+  #expect(model.audioChannelCounts == [2, 1])
+  #expect(model.audioBitDepths == [24, 16])
+}
+
+@Test func selectingSampleRateKeepsNearestChannelsAndBitDepth() async {
+  let model = await makeModelWithAudioModes(active: "48-stereo-24")
+  model.selectAudioSampleRate(96000)
+  #expect(model.selectedAudioModeID == "96-mono-32")
+  model.selectAudioSampleRate(48000)
+  #expect(model.selectedAudioModeID == "48-mono-16")
+}
+
+@Test func selectingChannelsKeepsNearestBitDepth() async {
+  let model = await makeModelWithAudioModes(active: "48-mono-16")
+  model.selectAudioChannelCount(2)
+  #expect(model.selectedAudioModeID == "48-stereo-16")
+}
+
+@Test func selectingBitDepthKeepsSampleRateAndChannels() async {
+  let model = await makeModelWithAudioModes(active: "48-stereo-16")
+  model.selectAudioBitDepth(24)
+  #expect(model.selectedAudioModeID == "48-stereo-24")
+}
+
+@Test func audioModePartsNeedASelectedMode() async {
+  let model = makeModel()
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.selectedAudioMode == nil)
+  #expect(model.audioChannelCounts.isEmpty)
+  #expect(model.audioBitDepths.isEmpty)
+  model.selectAudioSampleRate(48000)
+  model.selectAudioChannelCount(2)
+  model.selectAudioBitDepth(16)
+  #expect(model.selectedAudioModeID == nil)
 }

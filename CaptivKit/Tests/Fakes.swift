@@ -54,23 +54,30 @@ struct Played: Equatable {
   var audio: String?
   var video: String?
   var mode: String? = nil
+  var audioMode: String? = nil
 }
 
 final class RecordingCapturePlayback: CapturePlayback {
   private(set) var played: [Played] = []
 
-  func play(audioInputID: String?, videoInputID: String?, videoModeID: String?) {
-    played.append(Played(audio: audioInputID, video: videoInputID, mode: videoModeID))
+  func play(
+    audioInputID: String?, audioModeID: String?, videoInputID: String?, videoModeID: String?
+  ) {
+    played.append(
+      Played(audio: audioInputID, video: videoInputID, mode: videoModeID, audioMode: audioModeID))
   }
 }
 
-/// Records which calls it got, and reports the given size, or nil to act as if the recording ended on its own.
+/// Records which calls it got and the quality each recording started at, and reports the given size, or nil to act
+/// as if the recording ended on its own.
 final class FakeRecorder: CaptureRecorder {
   private(set) var calls: [String] = []
+  private(set) var qualities: [Double] = []
   var bytes: Int64? = 0
 
-  func startRecording() {
+  func startRecording(quality: Double) {
     calls.append("start")
+    qualities.append(quality)
   }
 
   func stopRecording() {
@@ -99,6 +106,20 @@ struct FakeVideoModes: VideoModeProvider {
   var active: [String: String] = [:]
 
   func modes(ofInputID inputID: String) -> [VideoMode] {
+    modes[inputID] ?? []
+  }
+
+  func activeModeID(ofInputID inputID: String) -> String? {
+    active[inputID]
+  }
+}
+
+/// Lists the given audio modes for each input ID, with the given active mode, and none for any other input.
+struct FakeAudioModes: AudioModeProvider {
+  var modes: [String: [AudioMode]] = [:]
+  var active: [String: String] = [:]
+
+  func modes(ofInputID inputID: String) -> [AudioMode] {
     modes[inputID] ?? []
   }
 
@@ -146,3 +167,6 @@ let camera = CaptureInput(id: "cam", name: "FaceTime HD Camera")
 let fast = VideoMode(id: "fast", encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 60)
 let slow = VideoMode(id: "slow", encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 15)
 let small = VideoMode(id: "small", encoding: "MJPEG", width: 1280, height: 720, frameRate: 60)
+
+let stereo = AudioMode(id: "stereo", sampleRate: 48000, channelCount: 2, bitDepth: 16)
+let mono = AudioMode(id: "mono", sampleRate: 44100, channelCount: 1, bitDepth: 32)

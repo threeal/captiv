@@ -43,10 +43,12 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     }
   }
 
-  public func play(audioInputID: String?, videoInputID: String?, videoModeID: String?) {
+  public func play(
+    audioInputID: String?, audioModeID: String?, videoInputID: String?, videoModeID: String?
+  ) {
     queue.async {
       self.switchVideoInput(to: videoInputID, modeID: videoModeID)
-      self.switchAudioInput(to: audioInputID)
+      self.switchAudioInput(to: audioInputID, modeID: audioModeID)
     }
   }
 
@@ -54,7 +56,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     PreviewLayerView(session: videoSession)
   }
 
-  public func startRecording() {
+  public func startRecording(quality: Double) {
     queue.async {
       let video = self.videoInput.flatMap { input in
         self.videoSession.synchronizationClock.map {
@@ -68,7 +70,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
       }
       let url = Self.newFileURL(
         in: "Movies", timeFormat: "yyyy-MM-dd-HH-mm-ss", pathExtension: "mov")
-      self.recorder.start(url: url, video: video, audio: audio)
+      self.recorder.start(url: url, video: video, audio: audio, quality: quality)
     }
   }
 
@@ -119,10 +121,16 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     run(videoSession, while: videoInput != nil)
   }
 
-  private func switchAudioInput(to deviceID: String?) {
+  private func switchAudioInput(to deviceID: String?, modeID: String?) {
     audioSession.beginConfiguration()
     audioInput = replaceInput(audioInput, withDeviceID: deviceID, in: audioSession)
     audioSession.commitConfiguration()
+
+    // Applied after committing, like the video mode, so the session's own format choice doesn't replace it.
+    if let device = audioInput?.device, let modeID {
+      AudioModeDiscovery.apply(modeID: modeID, to: device)
+    }
+
     run(audioSession, while: audioInput != nil)
   }
 

@@ -14,15 +14,54 @@ public struct VideoMode: Equatable, Identifiable {
     self.frameRate = frameRate
   }
 
-  /// The mode as the picker shows it, such as "YUV 4:2:0, 1920×1080, 60 fps".
-  public var name: String {
-    let rate = frameRate.formatted(.number.precision(.fractionLength(0...2)))
-    return "\(encoding), \(width)×\(height), \(rate) fps"
+  public var resolution: VideoResolution {
+    VideoResolution(width: width, height: height)
   }
 
-  /// Whether the other mode differs from this one only in frame rate.
-  public func hasSameFormat(as other: VideoMode) -> Bool {
-    encoding == other.encoding && width == other.width && height == other.height
+  /// The frame rate as the picker shows it, such as "60 fps", in the user's locale.
+  public static func frameRateName(_ frameRate: Double) -> String {
+    "\(frameRate.formatted(.number.precision(.fractionLength(0...2)))) fps"
+  }
+}
+
+/// A video mode's width and height in pixels.
+public struct VideoResolution: Hashable {
+  public let width: Int
+  public let height: Int
+
+  public init(width: Int, height: Int) {
+    self.width = width
+    self.height = height
+  }
+
+  /// The resolution as the picker shows it, such as "1920×1080".
+  public var name: String {
+    "\(width)×\(height)"
+  }
+
+  var pixelCount: Int {
+    width * height
+  }
+}
+
+extension [VideoMode] {
+  /// The mode in the given encoding closest to the given resolution and frame rate.
+  ///
+  /// It keeps the resolution when the encoding has it, or takes the encoding's largest one otherwise, then takes the
+  /// frame rate nearest the given one, the higher of two equally near.
+  func closest(encoding: String, resolution: VideoResolution, frameRate: Double) -> VideoMode? {
+    let inEncoding = filter { $0.encoding == encoding }
+    let largest = inEncoding.map(\.resolution.pixelCount).max()
+    let sameResolution = inEncoding.filter { $0.resolution == resolution }
+    let candidates =
+      sameResolution.isEmpty
+      ? inEncoding.filter { $0.resolution.pixelCount == largest } : sameResolution
+    return candidates.min { first, second in
+      let firstDistance = abs(first.frameRate - frameRate)
+      let secondDistance = abs(second.frameRate - frameRate)
+      return firstDistance < secondDistance
+        || (firstDistance == secondDistance && first.frameRate > second.frameRate)
+    }
   }
 }
 
@@ -35,12 +74,14 @@ public protocol VideoModeProvider {
   func activeModeID(ofInputID inputID: String) -> String?
 }
 
-/// The same few common modes for every input, starting in the first.
+/// The same few common modes for every input, in two encodings, starting in the first.
 public struct SampleVideoModes: VideoModeProvider {
   private static let modes = [
     VideoMode(id: "1080p60", encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 60),
     VideoMode(id: "1080p30", encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 30),
     VideoMode(id: "720p60", encoding: "YUV 4:2:0", width: 1280, height: 720, frameRate: 60),
+    VideoMode(id: "mjpeg1080p30", encoding: "MJPEG", width: 1920, height: 1080, frameRate: 30),
+    VideoMode(id: "mjpeg720p60", encoding: "MJPEG", width: 1280, height: 720, frameRate: 60),
   ]
 
   public init() {}
