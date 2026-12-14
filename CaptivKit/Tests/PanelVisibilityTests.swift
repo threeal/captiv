@@ -6,35 +6,23 @@ import Testing
   #expect(PanelVisibility(pointerHideDelay: .zero).isVisible)
 }
 
-@Test func hidingHidesPanelWhenAllowed() {
+@Test func hidingHidesPanel() {
   let panel = PanelVisibility(pointerHideDelay: .zero)
-  panel.hide(canHide: true)
+  panel.hide()
   #expect(!panel.isVisible)
-}
-
-@Test func hidingKeepsPanelWhenNotAllowed() {
-  let panel = PanelVisibility(pointerHideDelay: .zero)
-  panel.hide(canHide: false)
-  #expect(panel.isVisible)
 }
 
 @Test func togglingHidesShownPanelAndShowsHiddenOne() {
   let panel = PanelVisibility(pointerHideDelay: .zero)
-  panel.toggle(canHide: true)
+  panel.toggle()
   #expect(!panel.isVisible)
-  panel.toggle(canHide: false)
-  #expect(panel.isVisible)
-}
-
-@Test func togglingKeepsPanelWhenHidingIsNotAllowed() {
-  let panel = PanelVisibility(pointerHideDelay: .zero)
-  panel.toggle(canHide: false)
+  panel.toggle()
   #expect(panel.isVisible)
 }
 
 @Test func pointerHidesAfterStayingStillWhilePanelIsHidden() async {
   let panel = PanelVisibility(pointerHideDelay: .zero)
-  panel.hide(canHide: true)
+  panel.hide()
   panel.pointerMoved()
   await panel.pendingPointerHide?.value
   #expect(panel.pointerHides == 1)
@@ -48,7 +36,7 @@ import Testing
 
 @Test func movingAgainRestartsPointerDelay() async {
   let panel = PanelVisibility(pointerHideDelay: .seconds(60))
-  panel.hide(canHide: true)
+  panel.hide()
   panel.pointerMoved()
   let first = panel.pendingPointerHide
   panel.pointerMoved()
@@ -59,7 +47,7 @@ import Testing
 
 @Test func leavingOrShowingStopsPointerDelay() {
   let panel = PanelVisibility(pointerHideDelay: .seconds(60))
-  panel.hide(canHide: true)
+  panel.hide()
   panel.pointerMoved()
   panel.pointerLeft()
   #expect(panel.pendingPointerHide == nil)

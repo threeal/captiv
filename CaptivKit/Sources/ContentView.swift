@@ -4,9 +4,9 @@ import SwiftUI
 /// The app's only screen: the video input's picture filling the window, with the settings panel in its middle and the
 /// selected camera in a small preview at its bottom right.
 ///
-/// The panel hides with Esc or a click outside it, and shows again with a click anywhere, or through the app's Settings
-/// command, which shows the same given visibility. It can't hide while no video shows, since there would be nothing
-/// behind it. While it's hidden, the pointer hides once it stays still.
+/// The panel hides with Esc or a click outside it, whatever is showing behind it, and shows again with a click anywhere,
+/// or through the app's Settings command, which shows the same given visibility. While it's hidden, the pointer hides
+/// once it stays still.
 /// Pressing R starts or stops recording, and pressing S saves a screenshot, both confirmed at the top.
 public struct ContentView: View {
   /// How far, in points, the mouse may move between pressing and releasing for it to count as a click rather than a drag.
@@ -26,11 +26,6 @@ public struct ContentView: View {
     self.panel = panel
   }
 
-  /// Whether the panel shows, which it always does while no video shows.
-  private var isPanelShown: Bool {
-    panel.isVisible || !model.isShowingVideo
-  }
-
   public var body: some View {
     ZStack {
       Color.black
@@ -45,7 +40,7 @@ public struct ContentView: View {
         .ignoresSafeArea()
         .gesture(WindowDragGesture())
         .simultaneousGesture(clickGesture)
-      if isPanelShown {
+      if panel.isVisible {
         SettingsPanel(model: model)
           .frame(maxWidth: 520, maxHeight: 560)
           .padding(.horizontal, 24)
@@ -64,10 +59,10 @@ public struct ContentView: View {
       .frame(maxHeight: .infinity, alignment: .top)
       .padding(.top, 16)
     }
-    .animation(.easeInOut(duration: 0.25), value: isPanelShown)
+    .animation(.easeInOut(duration: 0.25), value: panel.isVisible)
     .background {
       Group {
-        Button("Hide Settings") { panel.hide(canHide: model.isShowingVideo) }
+        Button("Hide Settings") { panel.hide() }
           .keyboardShortcut(.escape, modifiers: [])
         Button("Toggle Recording") { model.toggleRecording() }
           .keyboardShortcut("r", modifiers: [])
@@ -128,7 +123,7 @@ extension ContentView {
         if let clickStart {
           let end = NSEvent.mouseLocation
           if hypot(end.x - clickStart.x, end.y - clickStart.y) < Self.clickTolerance {
-            panel.toggle(canHide: model.isShowingVideo)
+            panel.toggle()
           }
         }
         clickStart = nil
