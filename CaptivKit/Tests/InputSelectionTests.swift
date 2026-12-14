@@ -171,3 +171,40 @@ private func makeSelection(_ inputs: FakeCaptureInputs) -> (InputSelection, () -
   #expect(selection.pickerName(of: card) == "Capture Card (disconnected)")
   #expect(selection.pickerName(of: microphone) == "MacBook Air Microphone")
 }
+
+@Test func refreshRestoringNoInputSelectsNone() {
+  let (selection, changes) = makeSelection(
+    FakeCaptureInputs(list: [microphone, card], defaultID: "mic"))
+  selection.refresh(restoring: .noInput)
+  #expect(selection.selectedID == nil)
+  #expect(selection.setting == .noInput)
+  #expect(changes() == 0)
+}
+
+@Test func refreshRestoringListedInputSelectsItAsListed() {
+  let (selection, _) = makeSelection(
+    FakeCaptureInputs(list: [microphone, card], defaultID: "mic"))
+  selection.refresh(restoring: .input(CaptureInput(id: "card", name: "Old Card")))
+  #expect(selection.availableID == "card")
+  #expect(selection.setting == .input(card))
+}
+
+@Test func refreshRestoringMissingInputKeepsItSelectedAsDisconnected() {
+  let (selection, _) = makeSelection(FakeCaptureInputs(list: [microphone], defaultID: "mic"))
+  selection.refresh(restoring: .input(card))
+  #expect(selection.selectedID == "card")
+  #expect(selection.missingInput == card)
+  #expect(selection.pickerName(of: card) == "Capture Card (disconnected)")
+  #expect(selection.setting == .input(card))
+}
+
+@Test func settingIsOnlyWhatWasChosen() {
+  let (selection, _) = makeSelection(
+    FakeCaptureInputs(list: [microphone, card], defaultID: "mic"))
+  selection.refresh()
+  #expect(selection.setting == nil)
+  selection.select("card")
+  #expect(selection.setting == .input(card))
+  selection.select(nil)
+  #expect(selection.setting == .noInput)
+}

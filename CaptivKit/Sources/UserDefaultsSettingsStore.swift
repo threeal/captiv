@@ -1,0 +1,139 @@
+import Foundation
+
+/// Keeps settings in user defaults, as JSON under one key that also holds the version of its layout.
+///
+/// Each version's layout is read by its own case, so settings saved by an earlier version of Captiv keep working after
+/// the layout changes. Settings from an unknown version, or that aren't JSON, are read as empty ones, and within a
+/// known version, a value that's missing or can't be read falls back to unset without losing the others.
+public struct UserDefaultsSettingsStore: SettingsStore {
+  static let key = "settings"
+
+  private let defaults: UserDefaults
+
+  public init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+  }
+
+  public func load() -> CaptureSettings {
+    guard let data = defaults.data(forKey: Self.key) else { return CaptureSettings() }
+    return (try? JSONDecoder().decode(StoredSettings.self, from: data))?.settings
+      ?? CaptureSettings()
+  }
+
+  public func save(_ settings: CaptureSettings) {
+    if let data = try? JSONEncoder().encode(Version1(settings)) {
+      defaults.set(data, forKey: Self.key)
+    }
+  }
+}
+
+/// Saved settings in any version's layout, read by first reading the version, then the rest as that version lays it out.
+private struct StoredSettings: Decodable {
+  private enum CodingKeys: String, CodingKey {
+    case version
+  }
+
+  let settings: CaptureSettings
+
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    switch try container.decode(Int.self, forKey: .version) {
+    case 1:
+      settings = try Version1(from: decoder).settings
+    default:
+      settings = CaptureSettings()
+    }
+  }
+}
+
+/// The first layout of the saved settings.
+private struct Version1: Codable {
+  /// An input, or choosing none when it has no ID.
+  struct Input: Codable {
+    var id: String?
+    var name: String?
+  }
+
+  struct AudioMode: Codable {
+    var sampleRate: Double
+    var channelCount: Int
+    var bitDepth: Int
+  }
+
+  struct VideoMode: Codable {
+    var encoding: String
+    var width: Int
+    var height: Int
+    var frameRate: Double
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case version, audioInput, videoInput, audioModes, videoModes, recordingQuality
+  }
+
+  var audioInput: Input?
+  var videoInput: Input?
+  var audioModes: [String: AudioMode]?
+  var videoModes: [String: VideoMode]?
+  var recordingQuality: Int?
+
+  init(_ settings: CaptureSettings) {
+    audioInput = settings.audioInput.map(Self.input)
+    videoInput = settings.videoInput.map(Self.input)
+    audioModes = settings.audioModes.mapValues {
+      AudioMode(sampleRate: $0.sampleRate, channelCount: $0.channelCount, bitDepth: $0.bitDepth)
+    }
+    videoModes = settings.videoModes.mapValues {
+      VideoMode(encoding: $0.encoding, width: $0.width, height: $0.height, frameRate: $0.frameRate)
+    }
+    recordingQuality = settings.recordingQuality
+  }
+
+  /// Reads each value on its own, leaving one that's missing or can't be read unset.
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    audioInput = try? container.decodeIfPresent(Input.self, forKey: .audioInput)
+    videoInput = try? container.decodeIfPresent(Input.self, forKey: .videoInput)
+    audioModes = try? container.decodeIfPresent([String: AudioMode].self, forKey: .audioModes)
+    videoModes = try? container.decodeIfPresent([String: VideoMode].self, forKey: .videoModes)
+    recordingQuality = try? container.decodeIfPresent(Int.self, forKey: .recordingQuality)
+  }
+
+  func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(1, forKey: .version)
+    try container.encodeIfPresent(audioInput, forKey: .audioInput)
+    try container.encodeIfPresent(videoInput, forKey: .videoInput)
+    try container.encodeIfPresent(audioModes, forKey: .audioModes)
+    try container.encodeIfPresent(videoModes, forKey: .videoModes)
+    try container.encodeIfPresent(recordingQuality, forKey: .recordingQuality)
+  }
+
+  var settings: CaptureSettings {
+    CaptureSettings(
+      audioInput: audioInput.map(Self.setting),
+      videoInput: videoInput.map(Self.setting),
+      audioModes: (audioModes ?? [:]).mapValues {
+        AudioModeSetting(
+          sampleRate: $0.sampleRate, channelCount: $0.channelCount, bitDepth: $0.bitDepth)
+      },
+      videoModes: (videoModes ?? [:]).mapValues {
+        VideoModeSetting(
+          encoding: $0.encoding, width: $0.width, height: $0.height, frameRate: $0.frameRate)
+      },
+      recordingQuality: recordingQuality
+    )
+  }
+
+  private static func input(_ setting: InputSetting) -> Input {
+    switch setting {
+    case .noInput: Input()
+    case .input(let input): Input(id: input.id, name: input.name)
+    }
+  }
+
+  private static func setting(_ input: Input) -> InputSetting {
+    guard let id = input.id else { return .noInput }
+    return .input(CaptureInput(id: id, name: input.name ?? id))
+  }
+}

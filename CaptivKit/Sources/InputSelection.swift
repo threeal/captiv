@@ -16,6 +16,9 @@ public final class InputSelection {
   /// Whether the user chose no input, which stays chosen while inputs connect and disconnect.
   private var choseNone = false
 
+  /// Whether the user chose the selected input, rather than it being selected as the default.
+  private var choseInput = false
+
   private let provider: any CaptureInputProvider
 
   init(provider: any CaptureInputProvider) {
@@ -50,11 +53,35 @@ public final class InputSelection {
     input.id == missingInput?.id ? "\(input.name) (disconnected)" : input.name
   }
 
-  /// Lists the inputs again and selects the default one, or the first one when the default isn't listed, without calling ``onChange``.
-  func refresh() {
+  /// What the user set this kind of input to, or nil while nothing was chosen and the default is selected instead.
+  var setting: InputSetting? {
+    if choseNone {
+      return .noInput
+    }
+    guard choseInput, let selectedInput else { return nil }
+    return .input(selectedInput)
+  }
+
+  /// Lists the inputs again and selects the one the given setting names, without calling ``onChange``.
+  ///
+  /// A named input that isn't listed stays selected while disconnected, to play once it connects. Without a setting,
+  /// it selects the default input, or the first one when the default isn't listed.
+  func refresh(restoring setting: InputSetting? = nil) {
     inputs = provider.inputs()
-    choseNone = false
-    selectDefault()
+    switch setting {
+    case .noInput:
+      selectedInput = nil
+      choseNone = true
+      choseInput = false
+    case .input(let input):
+      selectedInput = inputs.first { $0.id == input.id } ?? input
+      choseNone = false
+      choseInput = true
+    case nil:
+      choseNone = false
+      choseInput = false
+      selectDefault()
+    }
   }
 
   /// Lists the inputs again each time one connects or disconnects, until the calling task is cancelled.
@@ -78,6 +105,7 @@ public final class InputSelection {
       selectedInput = inputs.first { $0.id == inputID }
     }
     choseNone = inputID == nil
+    choseInput = inputID != nil
     onChange()
   }
 

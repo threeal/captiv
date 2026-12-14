@@ -50,3 +50,9 @@ import Testing
 @Test func inertScreenshotSaverReportsSaved() async {
   #expect(await InertScreenshotSaver().saveScreenshot())
 }
+
+@Test func inertSettingsStoreKeepsNothing() {
+  let store = InertSettingsStore()
+  store.save(CaptureSettings(recordingQuality: 40))
+  #expect(store.load() == CaptureSettings())
+}

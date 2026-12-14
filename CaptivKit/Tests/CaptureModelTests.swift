@@ -13,7 +13,8 @@ private func makeModel(
   levels: any AudioLevelSource = FixedAudioLevel(decibels: nil),
   sleepBlocker: RecordingSleepBlocker = RecordingSleepBlocker(),
   microphoneAccess: FakeCaptureAccess = FakeCaptureAccess(allowed: true),
-  cameraAccess: FakeCaptureAccess = FakeCaptureAccess(allowed: true)
+  cameraAccess: FakeCaptureAccess = FakeCaptureAccess(allowed: true),
+  settings: MemorySettingsStore = MemorySettingsStore()
 ) -> CaptureModel {
   CaptureModel(
     audioInputs: audioInputs,
@@ -27,7 +28,8 @@ private func makeModel(
     levels: levels,
     sleepBlocker: sleepBlocker,
     microphoneAccess: microphoneAccess,
-    cameraAccess: cameraAccess
+    cameraAccess: cameraAccess,
+    settings: settings
   )
 }
 
@@ -650,4 +652,133 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
   model.selectAudioChannelCount(2)
   model.selectAudioBitDepth(16)
   #expect(model.selectedAudioModeID == nil)
+}
+
+@Test func choosingInputsModesAndQualitySavesThem() async {
+  let settings = MemorySettingsStore()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [camera, card], defaultID: "cam"),
+    audioModes: microphoneAndCardAudioModes,
+    videoModes: cardAndCameraModes,
+    settings: settings
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.selectAudioMode("mono")
+  model.video.select("card")
+  model.selectVideoMode("fast")
+  model.selectRecordingQuality(40)
+  #expect(
+    settings.saved
+      == CaptureSettings(
+        audioInput: nil,
+        videoInput: .input(card),
+        audioModes: ["mic": AudioModeSetting(mono)],
+        videoModes: ["card": VideoModeSetting(fast)],
+        recordingQuality: 40
+      )
+  )
+  model.audio.select(nil)
+  #expect(settings.saved.audioInput == .noInput)
+}
+
+@Test func refreshRestoresSavedInputsModesAndQuality() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [camera, card], defaultID: "cam"),
+    audioModes: microphoneAndCardAudioModes,
+    videoModes: cardAndCameraModes,
+    playback: playback,
+    settings: MemorySettingsStore(
+      CaptureSettings(
+        audioInput: .noInput,
+        videoInput: .input(card),
+        videoModes: ["card": VideoModeSetting(fast)],
+        recordingQuality: 40
+      )
+    )
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.audio.selectedID == nil)
+  #expect(model.video.selectedID == "card")
+  #expect(model.selectedVideoModeID == "fast")
+  #expect(model.recordingQuality == 40)
+  #expect(playback.played.last == Played(audio: nil, video: "card", mode: "fast"))
+}
+
+@Test func refreshRestoresSavedAudioMode() async {
+  let model = makeModel(
+    audioModes: microphoneAndCardAudioModes,
+    settings: MemorySettingsStore(CaptureSettings(audioModes: ["mic": AudioModeSetting(mono)]))
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.selectedAudioModeID == "mono")
+}
+
+@Test func savedRecordingQualityStaysBetweenZeroAndHundred() {
+  let model = makeModel(settings: MemorySettingsStore(CaptureSettings(recordingQuality: 140)))
+  #expect(model.recordingQuality == 100)
+}
+
+@Test func savedVideoModeFallsBackToClosestOrActiveMode() async {
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card, camera], defaultID: "card"),
+    videoModes: cardAndCameraModes,
+    settings: MemorySettingsStore(
+      CaptureSettings(
+        videoModes: [
+          "card": VideoModeSetting(encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 50),
+          "cam": VideoModeSetting(encoding: "H.264", width: 1920, height: 1080, frameRate: 60),
+        ]
+      )
+    )
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.selectedVideoModeID == "fast")
+  model.video.select("cam")
+  #expect(model.selectedVideoModeID == "fast")
+}
+
+@Test func switchingBackToInputRestoresModeChosenForIt() async {
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card, camera], defaultID: "card"),
+    videoModes: cardAndCameraModes
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.selectVideoMode("small")
+  model.video.select("cam")
+  model.video.select("card")
+  #expect(model.selectedVideoModeID == "small")
+}
+
+@Test func savedInputMissingAtLaunchPlaysInSavedModeOnceConnected() async {
+  let playback = RecordingCapturePlayback()
+  let audioInputs = FakeCaptureInputs(list: [microphone], defaultID: "mic")
+  let videoInputs = FakeCaptureInputs(list: [camera], defaultID: "cam")
+  let videoModes = FakeVideoModes(modes: ["cam": [fast]], active: ["cam": "fast"])
+  let model = makeModel(
+    audioInputs: audioInputs,
+    videoInputs: videoInputs,
+    videoModes: videoModes,
+    playback: playback,
+    settings: MemorySettingsStore(
+      CaptureSettings(videoInput: .input(card), videoModes: ["card": VideoModeSetting(small)])
+    )
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.video.missingInput == card)
+  #expect(model.videoModes.isEmpty)
+  #expect(playback.played.last == Played(audio: "mic", video: nil))
+  videoModes.modes["card"] = [fast, slow, small]
+  videoModes.active["card"] = "slow"
+  videoInputs.change(to: [camera, card], defaultID: "cam")
+  audioInputs.finish()
+  await model.watchInputs()
+  #expect(model.selectedVideoModeID == "small")
+  #expect(playback.played.last == Played(audio: "mic", video: "card", mode: "small"))
 }

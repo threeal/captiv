@@ -128,7 +128,8 @@ extension ContentView {
       levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker(),
       microphoneAccess: FixedCaptureAccess(allowed: true),
-      cameraAccess: FixedCaptureAccess(allowed: true)
+      cameraAccess: FixedCaptureAccess(allowed: true),
+      settings: InertSettingsStore()
     ),
     panel: PanelVisibility(pointerHideDelay: .seconds(3))
   )

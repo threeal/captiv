@@ -24,9 +24,9 @@ struct CaptivApp: App {
   }
 }
 
-/// Captures from the Mac's real inputs and keeps it awake, unless the UI tests list fake inputs in
-/// `CAPTIV_AUDIO_INPUTS` or `CAPTIV_VIDEO_INPUTS`, with access allowed unless `CAPTIV_MICROPHONE_ACCESS`
-/// or `CAPTIV_CAMERA_ACCESS` is `denied`.
+/// Captures from the Mac's real inputs, keeps it awake, and keeps the settings between sessions, unless the UI tests list
+/// fake inputs in `CAPTIV_AUDIO_INPUTS` or `CAPTIV_VIDEO_INPUTS`, with access allowed unless `CAPTIV_MICROPHONE_ACCESS`
+/// or `CAPTIV_CAMERA_ACCESS` is `denied`, and no settings kept.
 private func makeCaptureModel() -> CaptureModel {
   let environment = ProcessInfo.processInfo.environment
   let audioList = environment["CAPTIV_AUDIO_INPUTS"]
@@ -45,7 +45,8 @@ private func makeCaptureModel() -> CaptureModel {
       sleepBlocker: InertSleepBlocker(),
       microphoneAccess: FixedCaptureAccess(
         allowed: environment["CAPTIV_MICROPHONE_ACCESS"] != "denied"),
-      cameraAccess: FixedCaptureAccess(allowed: environment["CAPTIV_CAMERA_ACCESS"] != "denied")
+      cameraAccess: FixedCaptureAccess(allowed: environment["CAPTIV_CAMERA_ACCESS"] != "denied"),
+      settings: InertSettingsStore()
     )
   }
   let session = CaptureSession()
@@ -61,7 +62,8 @@ private func makeCaptureModel() -> CaptureModel {
     levels: session,
     sleepBlocker: ActivitySleepBlocker(),
     microphoneAccess: SystemCaptureAccess.microphone,
-    cameraAccess: SystemCaptureAccess.camera
+    cameraAccess: SystemCaptureAccess.camera,
+    settings: UserDefaultsSettingsStore()
   )
 }
 
