@@ -933,3 +933,103 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
   #expect(settings.saved.cameraPlacement == placement)
   #expect(makeModel(settings: settings).cameraPlacement == placement)
 }
+
+/// A model whose camera, selected and showing, offers three modes, starting in the given one.
+private func makeModelWithCameraModes(
+  active: String = "slow",
+  cameraPlayback: RecordingCameraPlayback = RecordingCameraPlayback(),
+  settings: MemorySettingsStore = MemorySettingsStore()
+) async -> CaptureModel {
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card], defaultID: "card"),
+    videoModes: FakeVideoModes(modes: ["cam": [fast, slow, small]], active: ["cam": active]),
+    cameraPlayback: cameraPlayback,
+    settings: settings
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.camera.select("cam")
+  return model
+}
+
+@Test func selectingCameraListsItsModesAndShowsItsActiveOne() async {
+  let cameraPlayback = RecordingCameraPlayback()
+  let model = await makeModelWithCameraModes(cameraPlayback: cameraPlayback)
+  #expect(model.cameraModes == [fast, slow, small])
+  #expect(model.selectedCameraMode == slow)
+  #expect(cameraPlayback.shown == [Shown(camera: "cam", mode: "slow")])
+}
+
+@Test func selectingCameraModeShowsItAndSavesItApartFromVideoModes() async {
+  let cameraPlayback = RecordingCameraPlayback()
+  let settings = MemorySettingsStore()
+  let model = await makeModelWithCameraModes(cameraPlayback: cameraPlayback, settings: settings)
+  model.selectCameraMode("small")
+  #expect(model.cameraAspectRatio == 16.0 / 9.0)
+  #expect(cameraPlayback.shown.last == Shown(camera: "cam", mode: "small"))
+  #expect(settings.saved.cameraModes == ["cam": VideoModeSetting(small)])
+  #expect(settings.saved.videoModes.isEmpty)
+}
+
+@Test func cameraModePartsListWhatTheChoicesBeforeThemOffer() async {
+  let model = await makeModelWithCameraModes()
+  #expect(model.cameraEncodings == ["YUV 4:2:0", "MJPEG"])
+  #expect(model.cameraResolutions == [VideoResolution(width: 1920, height: 1080)])
+  #expect(model.cameraFrameRates == [60, 15])
+}
+
+@Test func selectingCameraModePartsKeepsTheOthersAsNearAsOffered() async {
+  let model = await makeModelWithCameraModes()
+  model.selectCameraEncoding("MJPEG")
+  #expect(model.selectedCameraModeID == "small")
+  model.selectCameraEncoding("YUV 4:2:0")
+  #expect(model.selectedCameraModeID == "fast")
+  model.selectCameraFrameRate(15)
+  #expect(model.selectedCameraModeID == "slow")
+  model.selectCameraResolution(VideoResolution(width: 1920, height: 1080))
+  #expect(model.selectedCameraModeID == "slow")
+}
+
+@Test func cameraModePartsNeedASelectedMode() async {
+  let model = makeModel()
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.cameraEncodings.isEmpty)
+  #expect(model.cameraResolutions.isEmpty)
+  #expect(model.cameraFrameRates.isEmpty)
+  model.selectCameraEncoding("MJPEG")
+  model.selectCameraResolution(VideoResolution(width: 1280, height: 720))
+  model.selectCameraFrameRate(60)
+  #expect(model.selectedCameraModeID == nil)
+}
+
+@Test func selectingSameCameraKeepsChosenModeAndNoneClearsModes() async {
+  let model = await makeModelWithCameraModes()
+  model.selectCameraMode("fast")
+  model.camera.select("cam")
+  #expect(model.selectedCameraModeID == "fast")
+  model.camera.select(nil)
+  #expect(model.cameraModes.isEmpty)
+  #expect(model.selectedCameraModeID == nil)
+}
+
+@Test func refreshRestoresSavedCameraModeOrItsClosest() async {
+  let cameraPlayback = RecordingCameraPlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card], defaultID: "card"),
+    videoModes: FakeVideoModes(modes: ["cam": [fast, slow, small]], active: ["cam": "slow"]),
+    cameraPlayback: cameraPlayback,
+    settings: MemorySettingsStore(
+      CaptureSettings(
+        cameraInput: .input(camera),
+        cameraModes: [
+          "cam": VideoModeSetting(encoding: "MJPEG", width: 1920, height: 1080, frameRate: 30)
+        ]
+      )
+    )
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.selectedCameraModeID == "small")
+  #expect(cameraPlayback.shown == [Shown(camera: "cam", mode: "small")])
+}
