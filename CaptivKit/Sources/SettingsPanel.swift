@@ -48,7 +48,9 @@ struct SettingsPanel: View {
       Section("Video") {
         InputPicker(title: "Video input", selection: model.video)
         if model.selectedVideoMode != nil {
+          // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
           VideoModePickers(model: model)
+            .disabled(model.video.missingInput != nil)
         }
       }
     }
@@ -65,10 +67,12 @@ struct SettingsPanel: View {
     } else if model.canPlayAudio {
       Section("Audio") {
         InputPicker(title: "Audio input", selection: model.audio)
+        if model.selectedAudioMode != nil {
+          // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
+          AudioModePickers(model: model)
+            .disabled(model.audio.missingInput != nil)
+        }
         if model.audio.availableID != nil {
-          if model.selectedAudioMode != nil {
-            AudioModePickers(model: model)
-          }
           LabeledContent("Level") {
             AudioLevelView(model: model)
           }
