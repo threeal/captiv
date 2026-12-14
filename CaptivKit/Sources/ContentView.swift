@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The app's only screen: the video input's picture filling the window, with the settings panel in its middle and the
-/// selected camera in a small preview at its bottom right.
+/// selected camera in a small preview on the picture, moved by dragging it and resized by dragging its corners.
 ///
 /// The panel hides with Esc or a click outside it, whatever is showing behind it, and shows again with a click anywhere,
 /// or through the app's Settings command, which shows the same given visibility. While it's hidden, the pointer hides
@@ -12,14 +12,17 @@ public struct ContentView: View {
   /// How far, in points, the mouse may move between pressing and releasing for it to count as a click rather than a drag.
   private static let clickTolerance = 4.0
 
-  /// How much of the window's width and height the camera preview may take up.
-  private static let cameraPreviewScale = 0.25
+  /// How large, in points, each corner of the camera preview that resizes it is.
+  private static let cornerSize = 20.0
 
   private let model: CaptureModel
   private let panel: PanelVisibility
 
   /// Where the mouse was pressed on the picture, in screen coordinates, while it's held.
   @State private var clickStart: NSPoint?
+
+  /// Where the camera preview is being dragged to, while the mouse is held on it.
+  @State private var draggedPlacement: CameraPlacement?
 
   public init(model: CaptureModel, panel: PanelVisibility) {
     self.model = model
@@ -32,14 +35,14 @@ public struct ContentView: View {
         .ignoresSafeArea()
       VideoPreviewView(preview: model.preview)
         .ignoresSafeArea()
-      if model.isShowingCamera {
-        cameraPreview
-      }
       Color.clear
         .contentShape(.rect)
         .ignoresSafeArea()
         .gesture(WindowDragGesture())
         .simultaneousGesture(clickGesture)
+      if model.isShowingCamera {
+        cameraPreview
+      }
       if panel.isVisible {
         SettingsPanel(model: model)
           .frame(maxWidth: 520, maxHeight: 560)
@@ -95,19 +98,67 @@ public struct ContentView: View {
 }
 
 extension ContentView {
-  /// The camera in its picture's shape, as large as fits in a part of the window, at the bottom right corner.
+  /// The camera in its picture's shape, placed on the video input's picture, or on the whole window while that isn't
+  /// showing, following the mouse while it's dragged.
   private var cameraPreview: some View {
-    VideoPreviewView(preview: model.cameraPreview)
-      .aspectRatio(model.cameraAspectRatio, contentMode: .fit)
-      .clipShape(.rect(cornerRadius: 12))
-      .accessibilityElement()
-      .accessibilityIdentifier("Camera preview")
-      .containerRelativeFrame([.horizontal, .vertical], alignment: .bottomTrailing) { length, _ in
-        length * Self.cameraPreviewScale
+    GeometryReader { proxy in
+      let picture = CameraPlacement.pictureFrame(
+        aspectRatio: model.videoAspectRatio, in: proxy.size)
+      let aspectRatio = model.cameraAspectRatio
+      let frame = (draggedPlacement ?? model.cameraPlacement).frame(
+        in: picture, aspectRatio: aspectRatio)
+      VideoPreviewView(preview: model.cameraPreview)
+        .clipShape(.rect(cornerRadius: 12))
+        .contentShape(.rect)
+        .pointerStyle(.grabIdle)
+        .gesture(
+          placementGesture { start, translation in
+            start.moved(by: translation, in: picture, aspectRatio: aspectRatio)
+          }
+        )
+        .overlay {
+          ForEach(CameraPlacement.Corner.allCases, id: \.self) { corner in
+            Color.clear
+              .frame(width: Self.cornerSize, height: Self.cornerSize)
+              .contentShape(.rect)
+              .pointerStyle(.frameResize(position: corner.framePosition))
+              .gesture(
+                placementGesture { start, translation in
+                  start.resized(
+                    dragging: corner, by: translation, in: picture, aspectRatio: aspectRatio)
+                }
+              )
+              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
+          }
+        }
+        .accessibilityElement()
+        .accessibilityIdentifier("Camera preview")
+        .frame(width: frame.width, height: frame.height)
+        .position(x: frame.midX, y: frame.midY)
+    }
+    .ignoresSafeArea()
+  }
+
+  /// Moves or resizes the camera preview through the given change from where it's placed as the mouse drags it, placing
+  /// it by the whole drag once released, or hides or shows the panel when it's released without moving, like a click on
+  /// the picture.
+  ///
+  /// The placement itself only changes once released, so each step of the drag starts from it.
+  private func placementGesture(
+    _ change: @escaping (CameraPlacement, CGSize) -> CameraPlacement
+  ) -> some Gesture {
+    DragGesture(minimumDistance: 0, coordinateSpace: .global)
+      .onChanged { value in
+        draggedPlacement = change(model.cameraPlacement, value.translation)
       }
-      .padding(16)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-      .ignoresSafeArea()
+      .onEnded { value in
+        if hypot(value.translation.width, value.translation.height) < Self.clickTolerance {
+          panel.toggle()
+        } else {
+          model.placeCamera(change(model.cameraPlacement, value.translation))
+        }
+        draggedPlacement = nil
+      }
   }
 
   /// Hides or shows the panel when the mouse is pressed and released on the picture without moving, measured on
@@ -128,6 +179,26 @@ extension ContentView {
         }
         clickStart = nil
       }
+  }
+}
+
+extension CameraPlacement.Corner {
+  fileprivate var alignment: Alignment {
+    switch self {
+    case .topLeading: .topLeading
+    case .topTrailing: .topTrailing
+    case .bottomLeading: .bottomLeading
+    case .bottomTrailing: .bottomTrailing
+    }
+  }
+
+  fileprivate var framePosition: FrameResizePosition {
+    switch self {
+    case .topLeading: .topLeading
+    case .topTrailing: .topTrailing
+    case .bottomLeading: .bottomLeading
+    case .bottomTrailing: .bottomTrailing
+    }
   }
 }
 

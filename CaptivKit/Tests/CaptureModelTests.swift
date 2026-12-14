@@ -676,6 +676,7 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
         audioInput: nil,
         videoInput: .input(card),
         cameraInput: .noInput,
+        cameraPlacement: .standard,
         audioModes: ["mic": AudioModeSetting(mono)],
         videoModes: ["card": VideoModeSetting(fast)],
         recordingQuality: 40
@@ -905,4 +906,30 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
   #expect(model.isShowingCamera)
   #expect(model.cameraAspectRatio == 4.0 / 3.0)
   #expect(cameraPlayback.shown == [Shown(camera: "cam", mode: "vga")])
+}
+
+@Test func videoAspectRatioIsPlayingModesShape() async {
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [camera, card], defaultID: "cam"),
+    videoModes: FakeVideoModes(modes: ["cam": [vga]], active: ["cam": "vga"])
+  )
+  #expect(model.videoAspectRatio == nil)
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.videoAspectRatio == 4.0 / 3.0)
+  model.video.select("card")
+  #expect(model.videoAspectRatio == nil)
+  model.video.select(nil)
+  #expect(model.videoAspectRatio == nil)
+}
+
+@Test func placingCameraSavesItForNextSession() {
+  let settings = MemorySettingsStore()
+  let model = makeModel(settings: settings)
+  #expect(model.cameraPlacement == .standard)
+  let placement = CameraPlacement(x: 0, y: 0.5, width: 0.4)
+  model.placeCamera(placement)
+  #expect(model.cameraPlacement == placement)
+  #expect(settings.saved.cameraPlacement == placement)
+  #expect(makeModel(settings: settings).cameraPlacement == placement)
 }

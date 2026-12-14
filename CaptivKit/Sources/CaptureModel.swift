@@ -4,9 +4,10 @@ import Observation
 /// Selects an audio and a video input, each in one of its modes, and plays them until stopped, keeping the Mac awake
 /// while either plays and tracking the audio's recent levels.
 ///
-/// A camera can also be selected, shown on its own in the mode it's in, apart from the inputs that play and record.
+/// A camera can also be selected, shown on its own in the mode it's in, apart from the inputs that play and record, and
+/// placed anywhere on the picture.
 ///
-/// The inputs, the camera, the mode chosen for each input, and the recording quality are kept between sessions in the given
+/// The inputs, the camera and its placement, the mode chosen for each input, and the recording quality are kept between sessions in the given
 /// settings store, saved as they're chosen and restored by ``refresh()``.
 ///
 /// Neither kind plays until ``checkAccess()`` finds its access allowed: microphone access for audio and camera access for video.
@@ -56,6 +57,9 @@ public final class CaptureModel {
   /// The ID of the mode the selected video input plays in.
   public private(set) var selectedVideoModeID: String?
 
+  /// Where the camera preview sits on the picture.
+  public private(set) var cameraPlacement = CameraPlacement.standard
+
   /// How much detail recordings keep, from 0 for the smallest files to 100 for the most detail.
   public private(set) var recordingQuality = 95
 
@@ -81,6 +85,15 @@ public final class CaptureModel {
 
   /// The recent levels of the playing audio input, oldest first, each from 0 for silence to 1 for full scale.
   public private(set) var levels = Array(repeating: 0.0, count: levelCount)
+
+  /// The width of the video input's picture over its height, in the mode it plays in, or nil while it isn't showing or
+  /// that mode isn't known.
+  public var videoAspectRatio: Double? {
+    guard hasCameraAccess == true, video.availableID != nil, let mode = selectedVideoMode else {
+      return nil
+    }
+    return Double(mode.width) / Double(mode.height)
+  }
 
   /// Whether a camera is showing, needing camera access and the selected camera connected.
   public var isShowingCamera: Bool {
@@ -232,6 +245,7 @@ public final class CaptureModel {
     self.settingsStore = settingsStore
     settings = settingsStore.load()
     recordingQuality = settings.recordingQuality.map { min(max($0, 0), 100) } ?? 95
+    cameraPlacement = settings.cameraPlacement ?? .standard
     audio.onChange = { [weak self] in
       self?.updateAudioModes()
       self?.updatePlayback()
@@ -356,6 +370,12 @@ public final class CaptureModel {
       videoModes.closest(
         encoding: mode.encoding, resolution: mode.resolution, frameRate: frameRate)?.id
     )
+  }
+
+  /// Places the camera preview on the picture.
+  public func placeCamera(_ placement: CameraPlacement) {
+    cameraPlacement = placement
+    saveSettings()
   }
 
   /// Sets how much detail later recordings keep, kept between 0 and 100.
@@ -494,11 +514,13 @@ public final class CaptureModel {
     }
   }
 
-  /// Saves the chosen inputs, camera, and recording quality, along with the modes chosen for each input.
+  /// Saves the chosen inputs, camera and its placement, and recording quality, along with the modes chosen for each
+  /// input.
   private func saveSettings() {
     settings.audioInput = audio.setting
     settings.videoInput = video.setting
     settings.cameraInput = camera.setting
+    settings.cameraPlacement = cameraPlacement
     settings.recordingQuality = recordingQuality
     settingsStore.save(settings)
   }

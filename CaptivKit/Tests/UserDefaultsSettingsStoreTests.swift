@@ -27,6 +27,7 @@ private func makeDefaults(json: String) -> UserDefaults {
     audioInput: .noInput,
     videoInput: .input(card),
     cameraInput: .input(camera),
+    cameraPlacement: CameraPlacement(x: 0, y: 0.5, width: 0.4),
     audioModes: ["mic": AudioModeSetting(mono)],
     videoModes: ["card": VideoModeSetting(fast)],
     recordingQuality: 40
@@ -41,7 +42,7 @@ private func makeDefaults(json: String) -> UserDefaults {
   UserDefaultsSettingsStore(defaults: defaults).save(
     CaptureSettings(
       audioInput: .noInput, videoInput: .input(card), cameraInput: .input(camera),
-      recordingQuality: 40))
+      cameraPlacement: CameraPlacement(x: 0, y: 0.5, width: 0.4), recordingQuality: 40))
   let data = try #require(defaults.data(forKey: UserDefaultsSettingsStore.key))
   let object = try #require(try JSONSerialization.jsonObject(with: data) as? NSDictionary)
   #expect(
@@ -51,6 +52,7 @@ private func makeDefaults(json: String) -> UserDefaults {
         "audioInput": [:],
         "videoInput": ["id": "card", "name": "Capture Card"],
         "cameraInput": ["id": "cam", "name": "FaceTime HD Camera"],
+        "cameraPlacement": ["x": 0, "y": 0.5, "width": 0.4],
         "audioModes": [:],
         "videoModes": [:],
         "recordingQuality": 40,

@@ -134,6 +134,45 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(preview.waitForNonExistence(timeout: 5))
   }
 
+  @MainActor func testMovingResizingAndClickingCameraPreview() {
+    let app = launch([
+      "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"
+    ])
+
+    let picker = app.popUpButtons["Camera"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
+    picker.click()
+    picker.menuItems["FaceTime HD Camera"].click()
+    let preview = app.descendants(matching: .any)["Camera preview"].firstMatch
+    XCTAssert(preview.waitForExistence(timeout: 5))
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssert(picker.waitForNonExistence(timeout: 5))
+
+    let window = app.windows.firstMatch
+    let start = preview.frame
+    preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click(
+      forDuration: 0.2,
+      thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)))
+    let moved = preview.frame
+    XCTAssertLessThan(moved.midX, start.midX)
+    XCTAssertLessThan(moved.midY, start.midY)
+    XCTAssertEqual(moved.width, start.width, accuracy: 1)
+    XCTAssertFalse(picker.exists)
+
+    preview.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+      .withOffset(CGVector(dx: -4, dy: -4))
+      .click(
+        forDuration: 0.2,
+        thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8)))
+    let resized = preview.frame
+    XCTAssertGreaterThan(resized.width, moved.width)
+    XCTAssertEqual(resized.minX, moved.minX, accuracy: 1)
+    XCTAssertEqual(resized.minY, moved.minY, accuracy: 1)
+
+    preview.click()
+    XCTAssert(picker.waitForExistence(timeout: 5))
+  }
+
   @MainActor func testExplainsDeniedMicrophoneAccess() {
     let app = launch([
       "CAPTIV_AUDIO_INPUTS": "Capture Card",
