@@ -1,8 +1,8 @@
-/// Records the playing inputs into a file.
+/// Records what plays into a file.
 public protocol CaptureRecorder {
-  /// Starts recording the playing inputs into a new file, with the video at the given quality, from 0 for the smallest
-  /// file to 1 for the most detail.
-  func startRecording(quality: Double)
+  /// Starts recording what plays into a new file with the given name, without its extension, with the video at the given
+  /// quality, from 0 for the smallest file to 1 for the most detail.
+  func startRecording(named name: String, quality: Double)
 
   /// Stops recording, leaving a complete file.
   func stopRecording()
@@ -15,7 +15,7 @@ public protocol CaptureRecorder {
 public struct InertRecorder: CaptureRecorder {
   public init() {}
 
-  public func startRecording(quality: Double) {}
+  public func startRecording(named name: String, quality: Double) {}
 
   public func stopRecording() {}
 

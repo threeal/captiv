@@ -56,7 +56,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     PreviewLayerView(session: videoSession, gravity: .resizeAspect)
   }
 
-  public func startRecording(quality: Double) {
+  public func startRecording(named name: String, quality: Double) {
     queue.async {
       let video = self.videoInput.flatMap { input in
         self.videoSession.synchronizationClock.map {
@@ -68,7 +68,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
           (input.device.activeFormat.formatDescription, $0)
         }
       }
-      let url = Self.newFileURL(in: "Movies", pathExtension: "mov")
+      let url = userFileURL(in: "Movies", named: "\(name).mov")
       self.recorder.start(url: url, video: video, audio: audio, quality: quality)
     }
   }
@@ -88,7 +88,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     guard let frame = recorder.latestVideoFrame(),
       let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
     else { return false }
-    let url = Self.newFileURL(in: "Pictures", pathExtension: "png")
+    let url = userFileURL(in: "Pictures", named: "\(captureFileName(at: Date())).png")
     do {
       try imageContext.writePNGRepresentation(
         of: CIImage(cvPixelBuffer: frame), to: url, format: .RGBA8, colorSpace: colorSpace)
@@ -130,21 +130,5 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     }
 
     audioSession.run(while: audioInput != nil)
-  }
-
-  /// A new file in the given folder of the user's home, named by the current time down to the millisecond, such as
-  /// "captiv-2026-12-13-21-04-11-482.mov", so files made within the same second still get their own names.
-  ///
-  /// The real folder is found through the user's home directory, since the sandbox points the usual lookup at Captiv's
-  /// own container.
-  private static func newFileURL(in folder: String, pathExtension: String) -> URL {
-    let home =
-      getpwuid(getuid()).map { URL(fileURLWithPath: String(cString: $0.pointee.pw_dir)) }
-      ?? FileManager.default.homeDirectoryForCurrentUser
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.dateFormat = "yyyy-MM-dd-HH-mm-ss-SSS"
-    return home.appending(
-      path: "\(folder)/captiv-\(formatter.string(from: Date())).\(pathExtension)")
   }
 }

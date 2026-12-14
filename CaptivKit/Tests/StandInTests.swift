@@ -46,7 +46,7 @@ import Testing
 
 @Test func inertRecorderReportsAnEmptyRecording() {
   let recorder = InertRecorder()
-  recorder.startRecording(quality: 0.95)
+  recorder.startRecording(named: "captiv-2026-12-13-21-04-11-482", quality: 0.95)
   #expect(recorder.recordedBytes() == 0)
   recorder.stopRecording()
 }

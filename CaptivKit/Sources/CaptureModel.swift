@@ -66,7 +66,8 @@ public final class CaptureModel {
   /// When the current recording started, or nil while not recording.
   public private(set) var recordingStart: Date?
 
-  /// The size of the current recording so far, in bytes, as of the last ``sampleRecording()``.
+  /// The size of the current recording so far, in bytes, counting the inputs' file and the camera's together, as of the
+  /// last ``sampleRecording()``.
   public private(set) var recordedBytes: Int64 = 0
 
   /// How many screenshots have been saved, which grows with each one so it can be confirmed.
@@ -201,6 +202,18 @@ public final class CaptureModel {
   /// The camera ``cameraModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var cameraModesInputID: String?
 
+  /// Whether the inputs' file is being recorded.
+  @ObservationIgnored private var isRecordingInputs = false
+
+  /// Whether the camera's file is being recorded.
+  @ObservationIgnored private var isRecordingCamera = false
+
+  /// The size of the inputs' file, in bytes, as of the last sample, kept once it stops growing.
+  @ObservationIgnored private var inputsBytes: Int64 = 0
+
+  /// The size of the camera's file, in bytes, as of the last sample, kept once it stops growing.
+  @ObservationIgnored private var cameraBytes: Int64 = 0
+
   /// The video input ``videoModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var videoModesInputID: String?
 
@@ -212,6 +225,7 @@ public final class CaptureModel {
   private let playback: any CapturePlayback
   private let cameraPlayback: any CameraPlayback
   private let recorder: any CaptureRecorder
+  private let cameraRecorder: any CaptureRecorder
   private let screenshots: any ScreenshotSaver
   private let levelSource: any AudioLevelSource
   private let sleepBlocker: any SleepBlocker
@@ -231,6 +245,7 @@ public final class CaptureModel {
     playback: any CapturePlayback,
     cameraPlayback: any CameraPlayback,
     recorder: any CaptureRecorder,
+    cameraRecorder: any CaptureRecorder,
     screenshots: any ScreenshotSaver,
     preview: any VideoPreview,
     cameraPreview: any VideoPreview,
@@ -248,6 +263,7 @@ public final class CaptureModel {
     self.playback = playback
     self.cameraPlayback = cameraPlayback
     self.recorder = recorder
+    self.cameraRecorder = cameraRecorder
     self.screenshots = screenshots
     self.preview = preview
     self.cameraPreview = cameraPreview
@@ -440,15 +456,30 @@ public final class CaptureModel {
     set { selectRecordingQuality(Int(newValue.rounded())) }
   }
 
-  /// Starts recording the playing inputs while not recording, or stops recording while recording.
+  /// Starts recording while not recording, or stops recording while recording.
   ///
-  /// Nothing starts while no input plays.
+  /// The playing inputs are recorded into one file, and the showing camera into another, named after the first with
+  /// "-camera" added, each only when there's something to record. Nothing starts while neither is.
   public func toggleRecording() {
     if isRecording {
       stopRecording()
-    } else if playing.audioID != nil || playing.videoID != nil {
-      recorder.startRecording(quality: Double(recordingQuality) / 100)
-      recordingStart = Date()
+      return
+    }
+    let start = Date()
+    let name = captureFileName(at: start)
+    let quality = Double(recordingQuality) / 100
+    if playing.audioID != nil || playing.videoID != nil {
+      recorder.startRecording(named: name, quality: quality)
+      isRecordingInputs = true
+    }
+    if showingCamera != nil {
+      cameraRecorder.startRecording(named: "\(name)-camera", quality: quality)
+      isRecordingCamera = true
+    }
+    if isRecordingInputs || isRecordingCamera {
+      recordingStart = start
+      inputsBytes = 0
+      cameraBytes = 0
       recordedBytes = 0
     }
   }
@@ -463,14 +494,26 @@ public final class CaptureModel {
     }
   }
 
-  /// Reads how large the current recording has grown, or notices that it ended on its own.
+  /// Reads how large the current recording's files have grown, or notices that either ended on its own, ending the
+  /// recording once neither is left.
   public func sampleRecording() {
     guard isRecording else { return }
-    if let bytes = recorder.recordedBytes() {
-      recordedBytes = bytes
-    } else {
-      recordingStart = nil
+    if isRecordingInputs {
+      if let bytes = recorder.recordedBytes() {
+        inputsBytes = bytes
+      } else {
+        isRecordingInputs = false
+      }
     }
+    if isRecordingCamera {
+      if let bytes = cameraRecorder.recordedBytes() {
+        cameraBytes = bytes
+      } else {
+        isRecordingCamera = false
+      }
+    }
+    recordedBytes = inputsBytes + cameraBytes
+    endRecordingIfDone()
   }
 
   /// Reads the playing audio input's level now, adding it to ``levels`` and dropping the oldest.
@@ -482,7 +525,7 @@ public final class CaptureModel {
 
   /// Plays each selected input whose access is allowed, and keeps the Mac awake while any plays.
   ///
-  /// Once no input plays, any recording stops, since there's nothing left to record.
+  /// Once no input plays, the inputs' file stops, since there's nothing left to record in it.
   private func updatePlayback() {
     var next = PlayingInputs()
     next.audioID = hasMicrophoneAccess == true ? audio.availableID : nil
@@ -490,8 +533,8 @@ public final class CaptureModel {
     next.videoID = hasCameraAccess == true ? video.availableID : nil
     next.videoModeID = next.videoID != nil ? selectedVideoModeID : nil
     guard next != playing else { return }
-    if next.audioID == nil && next.videoID == nil && isRecording {
-      stopRecording()
+    if next.audioID == nil && next.videoID == nil {
+      stopRecordingInputs()
     }
     playing = next
     playback.play(
@@ -503,12 +546,15 @@ public final class CaptureModel {
     sleepBlocker.setBlocking(next.audioID != nil || next.videoID != nil)
   }
 
-  /// Shows the selected camera while camera access is allowed.
+  /// Shows the selected camera while camera access is allowed, stopping the camera's file once it no longer shows.
   private func updateCameraPlayback() {
     let next =
       hasCameraAccess == true
       ? camera.availableID.map { ShowingCamera(id: $0, modeID: selectedCameraModeID) } : nil
     guard next != showingCamera else { return }
+    if next == nil {
+      stopRecordingCamera()
+    }
     showingCamera = next
     cameraPlayback.play(cameraInputID: next?.id, modeID: next?.modeID)
   }
@@ -582,7 +628,29 @@ public final class CaptureModel {
   }
 
   private func stopRecording() {
+    stopRecordingInputs()
+    stopRecordingCamera()
+  }
+
+  /// Stops the inputs' file, if it's recording, ending the recording once the camera's isn't either.
+  private func stopRecordingInputs() {
+    guard isRecordingInputs else { return }
     recorder.stopRecording()
-    recordingStart = nil
+    isRecordingInputs = false
+    endRecordingIfDone()
+  }
+
+  /// Stops the camera's file, if it's recording, ending the recording once the inputs' isn't either.
+  private func stopRecordingCamera() {
+    guard isRecordingCamera else { return }
+    cameraRecorder.stopRecording()
+    isRecordingCamera = false
+    endRecordingIfDone()
+  }
+
+  private func endRecordingIfDone() {
+    if !isRecordingInputs && !isRecordingCamera {
+      recordingStart = nil
+    }
   }
 }

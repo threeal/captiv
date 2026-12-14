@@ -213,6 +213,7 @@ extension CameraPlacement.Corner {
       playback: SilentCapturePlayback(),
       cameraPlayback: BlankCameraPlayback(),
       recorder: InertRecorder(),
+      cameraRecorder: InertRecorder(),
       screenshots: InertScreenshotSaver(),
       preview: BlankVideoPreview(),
       cameraPreview: BlankVideoPreview(),

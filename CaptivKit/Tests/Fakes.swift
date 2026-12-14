@@ -81,15 +81,17 @@ final class RecordingCameraPlayback: CameraPlayback {
   }
 }
 
-/// Records which calls it got and the quality each recording started at, and reports the given size, or nil to act
-/// as if the recording ended on its own.
+/// Records which calls it got and the name and quality each recording started with, and reports the given size, or
+/// nil to act as if the recording ended on its own.
 final class FakeRecorder: CaptureRecorder {
   private(set) var calls: [String] = []
+  private(set) var names: [String] = []
   private(set) var qualities: [Double] = []
   var bytes: Int64? = 0
 
-  func startRecording(quality: Double) {
+  func startRecording(named name: String, quality: Double) {
     calls.append("start")
+    names.append(name)
     qualities.append(quality)
   }
 
