@@ -31,6 +31,10 @@ import Testing
   )
 }
 
+@Test func blankCameraPlaybackAcceptsAnyCamera() {
+  BlankCameraPlayback().play(cameraInputID: "FaceTime HD Camera", modeID: "1080p60")
+}
+
 @Test func blankVideoPreviewMakesAnEmptyView() {
   #expect(BlankVideoPreview().makeView().subviews.isEmpty)
 }

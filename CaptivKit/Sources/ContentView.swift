@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The app's only screen: the video input's picture filling the window, with the settings panel in its middle.
+/// The app's only screen: the video input's picture filling the window, with the settings panel in its middle and the
+/// selected camera in a small preview at its bottom right.
 ///
 /// The panel hides with Esc or a click outside it, and shows again with a click anywhere, or through the app's Settings
 /// command, which shows the same given visibility. It can't hide while no video shows, since there would be nothing
@@ -10,6 +11,9 @@ import SwiftUI
 public struct ContentView: View {
   /// How far, in points, the mouse may move between pressing and releasing for it to count as a click rather than a drag.
   private static let clickTolerance = 4.0
+
+  /// How much of the window's width and height the camera preview may take up.
+  private static let cameraPreviewScale = 0.25
 
   private let model: CaptureModel
   private let panel: PanelVisibility
@@ -33,6 +37,9 @@ public struct ContentView: View {
         .ignoresSafeArea()
       VideoPreviewView(preview: model.preview)
         .ignoresSafeArea()
+      if model.isShowingCamera {
+        cameraPreview
+      }
       Color.clear
         .contentShape(.rect)
         .ignoresSafeArea()
@@ -93,6 +100,21 @@ public struct ContentView: View {
 }
 
 extension ContentView {
+  /// The camera in its picture's shape, as large as fits in a part of the window, at the bottom right corner.
+  private var cameraPreview: some View {
+    VideoPreviewView(preview: model.cameraPreview)
+      .aspectRatio(model.cameraAspectRatio, contentMode: .fit)
+      .clipShape(.rect(cornerRadius: 12))
+      .accessibilityElement()
+      .accessibilityIdentifier("Camera preview")
+      .containerRelativeFrame([.horizontal, .vertical], alignment: .bottomTrailing) { length, _ in
+        length * Self.cameraPreviewScale
+      }
+      .padding(16)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+      .ignoresSafeArea()
+  }
+
   /// Hides or shows the panel when the mouse is pressed and released on the picture without moving, measured on
   /// screen since dragging the window keeps the mouse still within it.
   private var clickGesture: some Gesture {
@@ -119,12 +141,15 @@ extension ContentView {
     model: CaptureModel(
       audioInputs: StaticCaptureInputs(list: "Capture Card,MacBook Air Microphone"),
       videoInputs: StaticCaptureInputs(list: "Capture Card,FaceTime HD Camera"),
+      cameraInputs: StaticCaptureInputs(list: "Capture Card,FaceTime HD Camera"),
       audioModes: SampleAudioModes(),
       videoModes: SampleVideoModes(),
       playback: SilentCapturePlayback(),
+      cameraPlayback: BlankCameraPlayback(),
       recorder: InertRecorder(),
       screenshots: InertScreenshotSaver(),
       preview: BlankVideoPreview(),
+      cameraPreview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker(),
       microphoneAccess: FixedCaptureAccess(allowed: true),

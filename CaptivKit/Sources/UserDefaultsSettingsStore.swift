@@ -68,11 +68,12 @@ private struct Version1: Codable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case version, audioInput, videoInput, audioModes, videoModes, recordingQuality
+    case version, audioInput, videoInput, cameraInput, audioModes, videoModes, recordingQuality
   }
 
   var audioInput: Input?
   var videoInput: Input?
+  var cameraInput: Input?
   var audioModes: [String: AudioMode]?
   var videoModes: [String: VideoMode]?
   var recordingQuality: Int?
@@ -80,6 +81,7 @@ private struct Version1: Codable {
   init(_ settings: CaptureSettings) {
     audioInput = settings.audioInput.map(Self.input)
     videoInput = settings.videoInput.map(Self.input)
+    cameraInput = settings.cameraInput.map(Self.input)
     audioModes = settings.audioModes.mapValues {
       AudioMode(sampleRate: $0.sampleRate, channelCount: $0.channelCount, bitDepth: $0.bitDepth)
     }
@@ -94,6 +96,7 @@ private struct Version1: Codable {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     audioInput = try? container.decodeIfPresent(Input.self, forKey: .audioInput)
     videoInput = try? container.decodeIfPresent(Input.self, forKey: .videoInput)
+    cameraInput = try? container.decodeIfPresent(Input.self, forKey: .cameraInput)
     audioModes = try? container.decodeIfPresent([String: AudioMode].self, forKey: .audioModes)
     videoModes = try? container.decodeIfPresent([String: VideoMode].self, forKey: .videoModes)
     recordingQuality = try? container.decodeIfPresent(Int.self, forKey: .recordingQuality)
@@ -104,6 +107,7 @@ private struct Version1: Codable {
     try container.encode(1, forKey: .version)
     try container.encodeIfPresent(audioInput, forKey: .audioInput)
     try container.encodeIfPresent(videoInput, forKey: .videoInput)
+    try container.encodeIfPresent(cameraInput, forKey: .cameraInput)
     try container.encodeIfPresent(audioModes, forKey: .audioModes)
     try container.encodeIfPresent(videoModes, forKey: .videoModes)
     try container.encodeIfPresent(recordingQuality, forKey: .recordingQuality)
@@ -113,6 +117,7 @@ private struct Version1: Codable {
     CaptureSettings(
       audioInput: audioInput.map(Self.setting),
       videoInput: videoInput.map(Self.setting),
+      cameraInput: cameraInput.map(Self.setting),
       audioModes: (audioModes ?? [:]).mapValues {
         AudioModeSetting(
           sampleRate: $0.sampleRate, channelCount: $0.channelCount, bitDepth: $0.bitDepth)

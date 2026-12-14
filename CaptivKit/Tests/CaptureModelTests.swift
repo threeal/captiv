@@ -2,12 +2,21 @@ import Testing
 
 @testable import CaptivKit
 
+/// Inputs listing the given ones, with the first as the default, that never change, so watching them returns at once.
+private func unchangingInputs(_ list: [CaptureInput]) -> FakeCaptureInputs {
+  let inputs = FakeCaptureInputs(list: list, defaultID: list.first?.id)
+  inputs.finish()
+  return inputs
+}
+
 private func makeModel(
   audioInputs: FakeCaptureInputs = FakeCaptureInputs(list: [microphone], defaultID: "mic"),
   videoInputs: FakeCaptureInputs = FakeCaptureInputs(list: [camera], defaultID: "cam"),
+  cameraInputs: FakeCaptureInputs = unchangingInputs([camera]),
   audioModes: FakeAudioModes = FakeAudioModes(),
   videoModes: FakeVideoModes = FakeVideoModes(),
   playback: RecordingCapturePlayback = RecordingCapturePlayback(),
+  cameraPlayback: RecordingCameraPlayback = RecordingCameraPlayback(),
   recorder: FakeRecorder = FakeRecorder(),
   screenshots: FakeScreenshotSaver = FakeScreenshotSaver(),
   levels: any AudioLevelSource = FixedAudioLevel(decibels: nil),
@@ -19,12 +28,15 @@ private func makeModel(
   CaptureModel(
     audioInputs: audioInputs,
     videoInputs: videoInputs,
+    cameraInputs: cameraInputs,
     audioModes: audioModes,
     videoModes: videoModes,
     playback: playback,
+    cameraPlayback: cameraPlayback,
     recorder: recorder,
     screenshots: screenshots,
     preview: BlankVideoPreview(),
+    cameraPreview: BlankVideoPreview(),
     levels: levels,
     sleepBlocker: sleepBlocker,
     microphoneAccess: microphoneAccess,
@@ -673,6 +685,7 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
       == CaptureSettings(
         audioInput: nil,
         videoInput: .input(card),
+        cameraInput: .noInput,
         audioModes: ["mic": AudioModeSetting(mono)],
         videoModes: ["card": VideoModeSetting(fast)],
         recordingQuality: 40
@@ -781,4 +794,125 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
   await model.watchInputs()
   #expect(model.selectedVideoModeID == "small")
   #expect(playback.played.last == Played(audio: "mic", video: "card", mode: "small"))
+}
+
+@Test func refreshShowsNoCameraUntilOneIsChosen() async {
+  let cameraPlayback = RecordingCameraPlayback()
+  let model = makeModel(cameraPlayback: cameraPlayback)
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.camera.selectedID == nil)
+  #expect(model.canShowCamera)
+  #expect(!model.isShowingCamera)
+  #expect(cameraPlayback.shown.isEmpty)
+}
+
+@Test func selectingCameraShowsItInItsModeApartFromInputs() async {
+  let playback = RecordingCapturePlayback()
+  let cameraPlayback = RecordingCameraPlayback()
+  let model = makeModel(
+    videoInputs: FakeCaptureInputs(list: [card], defaultID: "card"),
+    videoModes: FakeVideoModes(modes: ["cam": [fast, vga]], active: ["cam": "vga"]),
+    playback: playback,
+    cameraPlayback: cameraPlayback
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.camera.select("cam")
+  #expect(model.isShowingCamera)
+  #expect(model.cameraAspectRatio == 4.0 / 3.0)
+  #expect(cameraPlayback.shown == [Shown(camera: "cam", mode: "vga")])
+  #expect(playback.played == [Played(audio: "mic", video: "card")])
+  model.camera.select("cam")
+  #expect(cameraPlayback.shown.count == 1)
+  model.camera.select(nil)
+  #expect(!model.isShowingCamera)
+  #expect(cameraPlayback.shown.last == Shown(camera: nil))
+  #expect(playback.played.count == 1)
+}
+
+@Test func cameraWithoutKnownModeTakesWidescreenShape() async {
+  let cameraPlayback = RecordingCameraPlayback()
+  let model = makeModel(cameraPlayback: cameraPlayback)
+  await model.checkAccess()
+  model.refresh()
+  model.camera.select("cam")
+  #expect(model.cameraAspectRatio == 16.0 / 9.0)
+  #expect(cameraPlayback.shown == [Shown(camera: "cam")])
+}
+
+@Test func cameraIsNotShownWithoutCameraAccess() async {
+  let cameraPlayback = RecordingCameraPlayback()
+  let model = makeModel(
+    cameraPlayback: cameraPlayback,
+    cameraAccess: FakeCaptureAccess(allowed: false),
+    settings: MemorySettingsStore(CaptureSettings(cameraInput: .input(camera)))
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(!model.canShowCamera)
+  #expect(!model.isShowingCamera)
+  #expect(cameraPlayback.shown.isEmpty)
+}
+
+@Test func cannotShowCameraWithoutCameras() async {
+  let model = makeModel(cameraInputs: unchangingInputs([]))
+  await model.checkAccess()
+  model.refresh()
+  #expect(!model.canShowCamera)
+}
+
+@Test func allowingAccessLaterShowsSavedCamera() async {
+  let cameraPlayback = RecordingCameraPlayback()
+  let model = makeModel(
+    cameraPlayback: cameraPlayback,
+    settings: MemorySettingsStore(CaptureSettings(cameraInput: .input(camera)))
+  )
+  model.refresh()
+  #expect(model.camera.selectedID == "cam")
+  #expect(cameraPlayback.shown.isEmpty)
+  await model.checkAccess()
+  #expect(cameraPlayback.shown == [Shown(camera: "cam")])
+}
+
+@Test func choosingCameraSavesIt() async {
+  let settings = MemorySettingsStore()
+  let model = makeModel(settings: settings)
+  await model.checkAccess()
+  model.refresh()
+  model.camera.select("cam")
+  #expect(settings.saved.cameraInput == .input(camera))
+  model.camera.select(nil)
+  #expect(settings.saved.cameraInput == .noInput)
+}
+
+@Test func disconnectedCameraShowsAgainInItsModeOnceReconnected() async {
+  let audioInputs = FakeCaptureInputs(list: [microphone], defaultID: "mic")
+  let videoInputs = FakeCaptureInputs(list: [card], defaultID: "card")
+  let cameraInputs = FakeCaptureInputs(list: [], defaultID: nil)
+  let videoModes = FakeVideoModes()
+  let cameraPlayback = RecordingCameraPlayback()
+  let model = makeModel(
+    audioInputs: audioInputs,
+    videoInputs: videoInputs,
+    cameraInputs: cameraInputs,
+    videoModes: videoModes,
+    cameraPlayback: cameraPlayback,
+    settings: MemorySettingsStore(CaptureSettings(cameraInput: .input(camera)))
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.camera.missingInput == camera)
+  #expect(model.canShowCamera)
+  #expect(!model.isShowingCamera)
+  #expect(cameraPlayback.shown.isEmpty)
+  videoModes.modes["cam"] = [vga]
+  videoModes.active["cam"] = "vga"
+  cameraInputs.change(to: [camera], defaultID: "cam")
+  audioInputs.finish()
+  videoInputs.finish()
+  await model.watchInputs()
+  #expect(model.isShowingCamera)
+  #expect(model.cameraAspectRatio == 4.0 / 3.0)
+  #expect(cameraPlayback.shown == [Shown(camera: "cam", mode: "vga")])
 }

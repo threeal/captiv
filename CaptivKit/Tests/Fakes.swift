@@ -68,6 +68,19 @@ final class RecordingCapturePlayback: CapturePlayback {
   }
 }
 
+struct Shown: Equatable {
+  var camera: String?
+  var mode: String? = nil
+}
+
+final class RecordingCameraPlayback: CameraPlayback {
+  private(set) var shown: [Shown] = []
+
+  func play(cameraInputID: String?, modeID: String?) {
+    shown.append(Shown(camera: cameraInputID, mode: modeID))
+  }
+}
+
 /// Records which calls it got and the quality each recording started at, and reports the given size, or nil to act
 /// as if the recording ended on its own.
 final class FakeRecorder: CaptureRecorder {
@@ -194,6 +207,7 @@ let camera = CaptureInput(id: "cam", name: "FaceTime HD Camera")
 let fast = VideoMode(id: "fast", encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 60)
 let slow = VideoMode(id: "slow", encoding: "YUV 4:2:0", width: 1920, height: 1080, frameRate: 15)
 let small = VideoMode(id: "small", encoding: "MJPEG", width: 1280, height: 720, frameRate: 60)
+let vga = VideoMode(id: "vga", encoding: "YUV 4:2:0", width: 640, height: 480, frameRate: 30)
 
 let stereo = AudioMode(id: "stereo", sampleRate: 48000, channelCount: 2, bitDepth: 16)
 let mono = AudioMode(id: "mono", sampleRate: 44100, channelCount: 1, bitDepth: 32)

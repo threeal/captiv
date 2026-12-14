@@ -53,7 +53,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
   }
 
   @MainActor public func makeView() -> NSView {
-    PreviewLayerView(session: videoSession)
+    PreviewLayerView(session: videoSession, gravity: .resizeAspect)
   }
 
   public func startRecording(quality: Double) {
@@ -105,7 +105,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
   private func switchVideoInput(to deviceID: String?, modeID: String?) {
     videoSession.beginConfiguration()
     let previousInput = videoInput
-    videoInput = replaceInput(videoInput, withDeviceID: deviceID, in: videoSession)
+    videoInput = videoSession.replaceInput(videoInput, withDeviceID: deviceID)
     videoSession.commitConfiguration()
     if videoInput !== previousInput {
       recorder.forgetLatestVideoFrame()
@@ -116,12 +116,12 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
       VideoModeDiscovery.apply(modeID: modeID, to: device)
     }
 
-    run(videoSession, while: videoInput != nil)
+    videoSession.run(while: videoInput != nil)
   }
 
   private func switchAudioInput(to deviceID: String?, modeID: String?) {
     audioSession.beginConfiguration()
-    audioInput = replaceInput(audioInput, withDeviceID: deviceID, in: audioSession)
+    audioInput = audioSession.replaceInput(audioInput, withDeviceID: deviceID)
     audioSession.commitConfiguration()
 
     // Applied after committing, like the video mode, so the session's own format choice doesn't replace it.
@@ -129,7 +129,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
       AudioModeDiscovery.apply(modeID: modeID, to: device)
     }
 
-    run(audioSession, while: audioInput != nil)
+    audioSession.run(while: audioInput != nil)
   }
 
   /// A new file in the given folder of the user's home, named by the current time down to the millisecond, such as
@@ -146,51 +146,5 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     formatter.dateFormat = "yyyy-MM-dd-HH-mm-ss-SSS"
     return home.appending(
       path: "\(folder)/captiv-\(formatter.string(from: Date())).\(pathExtension)")
-  }
-
-  /// Starts the session if it should run and isn't running, or stops it if it shouldn't.
-  private func run(_ session: AVCaptureSession, while shouldRun: Bool) {
-    if !shouldRun {
-      session.stopRunning()
-    } else if !session.isRunning {
-      session.startRunning()
-    }
-  }
-
-  /// Keeps the given input when it's already for the device with the given ID, or otherwise removes it from the session
-  /// and adds one for that device, if there's one it can add.
-  private func replaceInput(
-    _ input: AVCaptureDeviceInput?,
-    withDeviceID deviceID: String?,
-    in session: AVCaptureSession
-  ) -> AVCaptureDeviceInput? {
-    if let input, input.device.uniqueID == deviceID {
-      return input
-    }
-    if let input {
-      session.removeInput(input)
-    }
-    guard let deviceID,
-      let device = AVCaptureDevice(uniqueID: deviceID),
-      let newInput = try? AVCaptureDeviceInput(device: device),
-      session.canAddInput(newInput)
-    else { return nil }
-    session.addInput(newInput)
-    return newInput
-  }
-}
-
-/// A view whose layer shows a capture session's video, scaled to fit with black bars where the shapes differ.
-private final class PreviewLayerView: NSView {
-  init(session: AVCaptureSession) {
-    super.init(frame: .zero)
-    let previewLayer = AVCaptureVideoPreviewLayer(session: session)
-    previewLayer.videoGravity = .resizeAspect
-    layer = previewLayer
-    wantsLayer = true
-  }
-
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) isn't supported")
   }
 }
