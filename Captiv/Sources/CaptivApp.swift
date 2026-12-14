@@ -24,9 +24,10 @@ struct CaptivApp: App {
   }
 }
 
-/// Captures from the Mac's real inputs, keeps it awake, and keeps the settings between sessions, unless the UI tests list
-/// fake inputs in `CAPTIV_AUDIO_INPUTS` or `CAPTIV_VIDEO_INPUTS`, with access allowed unless `CAPTIV_MICROPHONE_ACCESS`
-/// or `CAPTIV_CAMERA_ACCESS` is `denied`, and no settings kept.
+/// Captures from the Mac's real inputs and shows its real cameras, keeps it awake, and keeps the settings between
+/// sessions, unless the UI tests list fake inputs in `CAPTIV_AUDIO_INPUTS` or `CAPTIV_VIDEO_INPUTS`, the video ones also
+/// listed as cameras, with access allowed unless `CAPTIV_MICROPHONE_ACCESS` or `CAPTIV_CAMERA_ACCESS` is `denied`, and
+/// no settings kept.
 private func makeCaptureModel() -> CaptureModel {
   let environment = ProcessInfo.processInfo.environment
   let audioList = environment["CAPTIV_AUDIO_INPUTS"]
@@ -35,12 +36,15 @@ private func makeCaptureModel() -> CaptureModel {
     return CaptureModel(
       audioInputs: StaticCaptureInputs(list: audioList ?? ""),
       videoInputs: StaticCaptureInputs(list: videoList ?? ""),
+      cameraInputs: StaticCaptureInputs(list: videoList ?? ""),
       audioModes: SampleAudioModes(),
       videoModes: SampleVideoModes(),
       playback: SilentCapturePlayback(),
+      cameraPlayback: BlankCameraPlayback(),
       recorder: InertRecorder(),
       screenshots: InertScreenshotSaver(),
       preview: BlankVideoPreview(),
+      cameraPreview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
       sleepBlocker: InertSleepBlocker(),
       microphoneAccess: FixedCaptureAccess(
@@ -50,15 +54,19 @@ private func makeCaptureModel() -> CaptureModel {
     )
   }
   let session = CaptureSession()
+  let cameraSession = CameraSession()
   return CaptureModel(
     audioInputs: CaptureInputDiscovery.audio,
     videoInputs: CaptureInputDiscovery.video,
+    cameraInputs: CaptureInputDiscovery.video,
     audioModes: AudioModeDiscovery(),
     videoModes: VideoModeDiscovery(),
     playback: session,
+    cameraPlayback: cameraSession,
     recorder: session,
     screenshots: session,
     preview: session,
+    cameraPreview: cameraSession,
     levels: session,
     sleepBlocker: ActivitySleepBlocker(),
     microphoneAccess: SystemCaptureAccess.microphone,

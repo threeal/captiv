@@ -22,7 +22,7 @@ let project = Project(
         "CFBundleShortVersionString": "$(MARKETING_VERSION)",
         "CFBundleVersion": "$(MARKETING_VERSION)",
         "LSApplicationCategoryType": "public.app-category.games",
-        "NSCameraUsageDescription": "Captiv shows the capture card's picture.",
+        "NSCameraUsageDescription": "Captiv shows the capture card's picture and your camera.",
         "NSMicrophoneUsageDescription": "Captiv plays the capture card's audio through your Mac.",
       ]),
       buildableFolders: ["Captiv/Resources", "Captiv/Sources"],

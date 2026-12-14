@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The settings over the picture, grouped by source, then recording, scrolling when they don't fit.
+/// The settings over the picture, grouped by source, then the camera, then recording, scrolling when they don't fit.
 ///
 /// Each source's group holds its input picker and the settings of its mode, or says why it can't play.
 /// While recording, the settings are disabled, since the file keeps the inputs and modes it started with.
@@ -26,6 +26,11 @@ struct SettingsPanel: View {
       }
       videoSection
       audioSection
+      if model.canShowCamera {
+        Section("Camera") {
+          InputPicker(title: "Camera", selection: model.camera)
+        }
+      }
       if model.canPlayAudio || model.canPlayVideo {
         recordingSection
       }

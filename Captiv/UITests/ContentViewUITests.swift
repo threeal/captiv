@@ -112,6 +112,28 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertFalse(encoding.exists)
   }
 
+  @MainActor func testSelectingCameraShowsItsPreview() {
+    let app = launch([
+      "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"
+    ])
+
+    let picker = app.popUpButtons["Camera"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
+    XCTAssertEqual(picker.value as? String, "None")
+    let preview = app.descendants(matching: .any)["Camera preview"].firstMatch
+    XCTAssertFalse(preview.exists)
+
+    picker.click()
+    picker.menuItems["FaceTime HD Camera"].click()
+    XCTAssertEqual(picker.value as? String, "FaceTime HD Camera")
+    XCTAssert(preview.waitForExistence(timeout: 5))
+
+    picker.click()
+    picker.menuItems["None"].click()
+    XCTAssertEqual(picker.value as? String, "None")
+    XCTAssert(preview.waitForNonExistence(timeout: 5))
+  }
+
   @MainActor func testExplainsDeniedMicrophoneAccess() {
     let app = launch([
       "CAPTIV_AUDIO_INPUTS": "Capture Card",

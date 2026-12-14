@@ -4,7 +4,9 @@ import Observation
 /// Selects an audio and a video input, each in one of its modes, and plays them until stopped, keeping the Mac awake
 /// while either plays and tracking the audio's recent levels.
 ///
-/// The inputs, the mode chosen for each input, and the recording quality are kept between sessions in the given
+/// A camera can also be selected, shown on its own in the mode it's in, apart from the inputs that play and record.
+///
+/// The inputs, the camera, the mode chosen for each input, and the recording quality are kept between sessions in the given
 /// settings store, saved as they're chosen and restored by ``refresh()``.
 ///
 /// Neither kind plays until ``checkAccess()`` finds its access allowed: microphone access for audio and camera access for video.
@@ -18,6 +20,12 @@ public final class CaptureModel {
     var videoModeID: String?
   }
 
+  /// The camera showing, compared to tell camera playback only when it changes.
+  private struct ShowingCamera: Equatable {
+    var id: String
+    var modeID: String?
+  }
+
   /// How many recent levels ``levels`` keeps.
   static let levelCount = 24
 
@@ -27,8 +35,14 @@ public final class CaptureModel {
   public let audio: InputSelection
   public let video: InputSelection
 
+  /// The camera shown over the picture, none until one is chosen.
+  public let camera: InputSelection
+
   /// Shows the playing video input.
   public let preview: any VideoPreview
+
+  /// Shows the selected camera.
+  public let cameraPreview: any VideoPreview
 
   /// The modes the selected audio input provides, or none while no audio input is selected.
   public private(set) var audioModes: [AudioMode] = []
@@ -71,6 +85,18 @@ public final class CaptureModel {
   /// Whether a video input is showing, needing camera access and its selected input connected.
   public var isShowingVideo: Bool {
     hasCameraAccess == true && video.availableID != nil
+  }
+
+  /// Whether a camera is showing, needing camera access and the selected camera connected.
+  public var isShowingCamera: Bool {
+    hasCameraAccess == true && camera.availableID != nil
+  }
+
+  /// The width of the selected camera's picture over its height, in the mode it's in, or 16:9 when that mode isn't
+  /// known.
+  public var cameraAspectRatio: Double {
+    guard let cameraMode else { return 16 / 9 }
+    return Double(cameraMode.width) / Double(cameraMode.height)
   }
 
   /// The mode the selected audio input plays in, if it's one of its listed modes.
@@ -139,7 +165,20 @@ public final class CaptureModel {
     hasCameraAccess != false && (!video.inputs.isEmpty || video.selectedID != nil)
   }
 
+  /// Whether there's a camera to pick or one selected, with camera access not denied.
+  public var canShowCamera: Bool {
+    hasCameraAccess != false && (!camera.inputs.isEmpty || camera.selectedID != nil)
+  }
+
   @ObservationIgnored private var playing = PlayingInputs()
+
+  @ObservationIgnored private var showingCamera: ShowingCamera?
+
+  /// The mode the selected camera is in, if it's one of its listed modes.
+  private var cameraMode: VideoMode?
+
+  /// The camera ``cameraMode`` was found for, so it's only found again when another one is selected.
+  @ObservationIgnored private var cameraModeInputID: String?
 
   /// The video input ``videoModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var videoModesInputID: String?
@@ -150,6 +189,7 @@ public final class CaptureModel {
   private let audioModeProvider: any AudioModeProvider
   private let videoModeProvider: any VideoModeProvider
   private let playback: any CapturePlayback
+  private let cameraPlayback: any CameraPlayback
   private let recorder: any CaptureRecorder
   private let screenshots: any ScreenshotSaver
   private let levelSource: any AudioLevelSource
@@ -164,12 +204,15 @@ public final class CaptureModel {
   public init(
     audioInputs: any CaptureInputProvider,
     videoInputs: any CaptureInputProvider,
+    cameraInputs: any CaptureInputProvider,
     audioModes audioModeProvider: any AudioModeProvider,
     videoModes videoModeProvider: any VideoModeProvider,
     playback: any CapturePlayback,
+    cameraPlayback: any CameraPlayback,
     recorder: any CaptureRecorder,
     screenshots: any ScreenshotSaver,
     preview: any VideoPreview,
+    cameraPreview: any VideoPreview,
     levels levelSource: any AudioLevelSource,
     sleepBlocker: any SleepBlocker,
     microphoneAccess: any CaptureAccess,
@@ -178,12 +221,15 @@ public final class CaptureModel {
   ) {
     audio = InputSelection(provider: audioInputs)
     video = InputSelection(provider: videoInputs)
+    camera = InputSelection(provider: cameraInputs)
     self.audioModeProvider = audioModeProvider
     self.videoModeProvider = videoModeProvider
     self.playback = playback
+    self.cameraPlayback = cameraPlayback
     self.recorder = recorder
     self.screenshots = screenshots
     self.preview = preview
+    self.cameraPreview = cameraPreview
     self.levelSource = levelSource
     self.sleepBlocker = sleepBlocker
     self.microphoneAccess = microphoneAccess
@@ -201,32 +247,45 @@ public final class CaptureModel {
       self?.updatePlayback()
       self?.saveSettings()
     }
+    camera.onChange = { [weak self] in
+      self?.updateCameraMode()
+      self?.updateCameraPlayback()
+      self?.saveSettings()
+    }
   }
 
-  /// Asks for microphone and camera access, then plays or stops each kind of input to match the answers.
+  /// Asks for microphone and camera access, then plays or stops each kind of input and the camera to match the answers.
   ///
   /// The user is only asked the first time. Afterwards, the answers stay the same until Captiv is reopened, since macOS has it reopened whenever its access changes in System Settings.
   public func checkAccess() async {
     hasMicrophoneAccess = await microphoneAccess.requestAccess()
     hasCameraAccess = await cameraAccess.requestAccess()
     updatePlayback()
+    updateCameraPlayback()
   }
 
-  /// Lists the audio and video inputs again, selects the saved input of each, or its default when none was saved, and
-  /// plays them.
+  /// Lists the audio and video inputs and the cameras again, selects the saved input of each, or its default when none
+  /// was saved, and plays them.
+  ///
+  /// Unlike the inputs, the camera has no default, so none is selected until one is chosen.
   public func refresh() {
     audio.refresh(restoring: settings.audioInput)
     video.refresh(restoring: settings.videoInput)
+    camera.refresh(restoring: settings.cameraInput ?? .noInput)
     updateAudioModes()
     updateVideoModes()
+    updateCameraMode()
     updatePlayback()
+    updateCameraPlayback()
   }
 
-  /// Lists the audio and video inputs again each time one connects or disconnects, until the calling task is cancelled.
+  /// Lists the audio and video inputs and the cameras again each time one connects or disconnects, until the calling
+  /// task is cancelled.
   public func watchInputs() async {
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await self.audio.watch() }
       group.addTask { await self.video.watch() }
+      group.addTask { await self.camera.watch() }
     }
   }
 
@@ -379,6 +438,29 @@ public final class CaptureModel {
     sleepBlocker.setBlocking(next.audioID != nil || next.videoID != nil)
   }
 
+  /// Shows the selected camera while camera access is allowed.
+  private func updateCameraPlayback() {
+    let next =
+      hasCameraAccess == true
+      ? camera.availableID.map { ShowingCamera(id: $0, modeID: cameraMode?.id) } : nil
+    guard next != showingCamera else { return }
+    showingCamera = next
+    cameraPlayback.play(cameraInputID: next?.id, modeID: next?.modeID)
+  }
+
+  /// Finds the mode the selected camera is in, so it shows in that mode with its picture's shape.
+  ///
+  /// The mode is found again only when another camera is selected, or when none was found for it yet, such as while
+  /// it was disconnected.
+  private func updateCameraMode() {
+    guard camera.selectedID != cameraModeInputID || cameraMode == nil else { return }
+    cameraModeInputID = camera.selectedID
+    cameraMode = camera.selectedID.flatMap { inputID in
+      let activeID = videoModeProvider.activeModeID(ofInputID: inputID)
+      return videoModeProvider.modes(ofInputID: inputID).first { $0.id == activeID }
+    }
+  }
+
   /// Lists the selected audio input's modes and selects the one closest to the mode last chosen for it, or the one it's
   /// in now when none was chosen or none is close.
   ///
@@ -417,10 +499,11 @@ public final class CaptureModel {
     }
   }
 
-  /// Saves the chosen inputs and recording quality, along with the modes chosen for each input.
+  /// Saves the chosen inputs, camera, and recording quality, along with the modes chosen for each input.
   private func saveSettings() {
     settings.audioInput = audio.setting
     settings.videoInput = video.setting
+    settings.cameraInput = camera.setting
     settings.recordingQuality = recordingQuality
     settingsStore.save(settings)
   }
