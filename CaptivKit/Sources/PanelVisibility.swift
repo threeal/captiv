@@ -3,8 +3,7 @@ import Observation
 /// Whether the settings panel shows over the picture, which changes only when asked, and when the pointer should hide
 /// while the panel is hidden.
 ///
-/// The panel starts shown. It hides only when hiding is allowed, which the owner allows only while there's a picture to
-/// see behind it.
+/// The panel starts shown.
 @Observable
 public final class PanelVisibility {
   public private(set) var isVisible = true
@@ -28,16 +27,15 @@ public final class PanelVisibility {
     stopPointerHide()
   }
 
-  /// Hides the panel, if hiding is allowed.
-  public func hide(canHide: Bool) {
-    guard canHide else { return }
+  /// Hides the panel.
+  public func hide() {
     isVisible = false
   }
 
-  /// Hides the panel while it shows, if hiding is allowed, or shows it while it's hidden.
-  public func toggle(canHide: Bool) {
+  /// Hides the panel while it shows, or shows it while it's hidden.
+  public func toggle() {
     if isVisible {
-      hide(canHide: canHide)
+      hide()
     } else {
       show()
     }

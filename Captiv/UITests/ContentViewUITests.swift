@@ -186,14 +186,15 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(picker.waitForExistence(timeout: 5))
   }
 
-  @MainActor func testPanelStaysWithoutVideo() {
+  @MainActor func testHidingPanelWithoutVideo() {
     let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
 
     let picker = app.popUpButtons["Audio input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
     app.typeKey(.escape, modifierFlags: [])
+    XCTAssert(picker.waitForNonExistence(timeout: 5))
     clickPicture(of: app)
-    XCTAssertFalse(picker.waitForNonExistence(timeout: 2))
+    XCTAssert(picker.waitForExistence(timeout: 5))
   }
 
   @MainActor func testClosingWindowQuits() {

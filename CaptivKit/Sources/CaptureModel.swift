@@ -82,11 +82,6 @@ public final class CaptureModel {
   /// The recent levels of the playing audio input, oldest first, each from 0 for silence to 1 for full scale.
   public private(set) var levels = Array(repeating: 0.0, count: levelCount)
 
-  /// Whether a video input is showing, needing camera access and its selected input connected.
-  public var isShowingVideo: Bool {
-    hasCameraAccess == true && video.availableID != nil
-  }
-
   /// Whether a camera is showing, needing camera access and the selected camera connected.
   public var isShowingCamera: Bool {
     hasCameraAccess == true && camera.availableID != nil

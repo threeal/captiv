@@ -593,16 +593,6 @@ private func makeModelWithEncodings(active: String) async -> CaptureModel {
   #expect(model.recordingQuality == 100)
 }
 
-@Test func showsVideoOnlyWithCameraAccessAndConnectedInput() async {
-  let model = makeModel()
-  #expect(!model.isShowingVideo)
-  await model.checkAccess()
-  model.refresh()
-  #expect(model.isShowingVideo)
-  model.video.select(nil)
-  #expect(!model.isShowingVideo)
-}
-
 private let rate48Stereo16 = AudioMode(
   id: "48-stereo-16", sampleRate: 48000, channelCount: 2, bitDepth: 16)
 private let rate48Stereo24 = AudioMode(
