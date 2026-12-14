@@ -1,4 +1,5 @@
 import AVFoundation
+import CaptivKit
 
 /// Writes the video and audio that capture sessions deliver into one movie file, each in its own track, placing every
 /// frame and sample by when it was captured.
@@ -68,17 +69,19 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
       if let audio,
         let description = CMAudioFormatDescriptionGetStreamBasicDescription(audio.format)?.pointee
       {
-        let input = AVAssetWriterInput(
-          mediaType: .audio,
-          outputSettings: [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: description.mSampleRate,
-            AVNumberOfChannelsKey: min(max(description.mChannelsPerFrame, 1), 2),
-          ]
-        )
-        input.expectsMediaDataInRealTime = true
-        self.audioReceiver = writer.inputReceiver(for: input)
-        self.audioClock = audio.clock
+        let settings: [String: Any] = [
+          AVFormatIDKey: kAudioFormatMPEG4AAC,
+          AVSampleRateKey: recordedSampleRate(capturedAt: description.mSampleRate),
+          AVNumberOfChannelsKey: min(max(description.mChannelsPerFrame, 1), 2),
+        ]
+        // Creating an input with settings the writer refuses throws an exception Swift can't catch, so the recording
+        // leaves the audio out instead.
+        if writer.canApply(outputSettings: settings, forMediaType: .audio) {
+          let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
+          input.expectsMediaDataInRealTime = true
+          self.audioReceiver = writer.inputReceiver(for: input)
+          self.audioClock = audio.clock
+        }
       }
       do {
         try writer.start()
