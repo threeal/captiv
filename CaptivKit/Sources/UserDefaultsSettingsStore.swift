@@ -54,6 +54,12 @@ private struct Version1: Codable {
     var name: String?
   }
 
+  struct CameraPlacement: Codable {
+    var x: Double
+    var y: Double
+    var width: Double
+  }
+
   struct AudioMode: Codable {
     var sampleRate: Double
     var channelCount: Int
@@ -68,12 +74,14 @@ private struct Version1: Codable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case version, audioInput, videoInput, cameraInput, audioModes, videoModes, recordingQuality
+    case version, audioInput, videoInput, cameraInput, cameraPlacement, audioModes, videoModes,
+      recordingQuality
   }
 
   var audioInput: Input?
   var videoInput: Input?
   var cameraInput: Input?
+  var cameraPlacement: CameraPlacement?
   var audioModes: [String: AudioMode]?
   var videoModes: [String: VideoMode]?
   var recordingQuality: Int?
@@ -82,6 +90,9 @@ private struct Version1: Codable {
     audioInput = settings.audioInput.map(Self.input)
     videoInput = settings.videoInput.map(Self.input)
     cameraInput = settings.cameraInput.map(Self.input)
+    cameraPlacement = settings.cameraPlacement.map {
+      CameraPlacement(x: $0.x, y: $0.y, width: $0.width)
+    }
     audioModes = settings.audioModes.mapValues {
       AudioMode(sampleRate: $0.sampleRate, channelCount: $0.channelCount, bitDepth: $0.bitDepth)
     }
@@ -97,6 +108,8 @@ private struct Version1: Codable {
     audioInput = try? container.decodeIfPresent(Input.self, forKey: .audioInput)
     videoInput = try? container.decodeIfPresent(Input.self, forKey: .videoInput)
     cameraInput = try? container.decodeIfPresent(Input.self, forKey: .cameraInput)
+    cameraPlacement = try? container.decodeIfPresent(
+      CameraPlacement.self, forKey: .cameraPlacement)
     audioModes = try? container.decodeIfPresent([String: AudioMode].self, forKey: .audioModes)
     videoModes = try? container.decodeIfPresent([String: VideoMode].self, forKey: .videoModes)
     recordingQuality = try? container.decodeIfPresent(Int.self, forKey: .recordingQuality)
@@ -108,6 +121,7 @@ private struct Version1: Codable {
     try container.encodeIfPresent(audioInput, forKey: .audioInput)
     try container.encodeIfPresent(videoInput, forKey: .videoInput)
     try container.encodeIfPresent(cameraInput, forKey: .cameraInput)
+    try container.encodeIfPresent(cameraPlacement, forKey: .cameraPlacement)
     try container.encodeIfPresent(audioModes, forKey: .audioModes)
     try container.encodeIfPresent(videoModes, forKey: .videoModes)
     try container.encodeIfPresent(recordingQuality, forKey: .recordingQuality)
@@ -118,6 +132,9 @@ private struct Version1: Codable {
       audioInput: audioInput.map(Self.setting),
       videoInput: videoInput.map(Self.setting),
       cameraInput: cameraInput.map(Self.setting),
+      cameraPlacement: cameraPlacement.map {
+        CaptivKit.CameraPlacement(x: $0.x, y: $0.y, width: $0.width)
+      },
       audioModes: (audioModes ?? [:]).mapValues {
         AudioModeSetting(
           sampleRate: $0.sampleRate, channelCount: $0.channelCount, bitDepth: $0.bitDepth)
