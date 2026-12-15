@@ -1,23 +1,26 @@
 import SwiftUI
 
-/// A small meter of the playing audio input's recent levels, drawn as bars growing up and down from a center line, newest on the right.
+/// A small meter of an audio input's recent levels, drawn as bars growing up and down from a center line, newest on the
+/// right, sampling the next level through the given action as it shows.
 struct AudioLevelView: View {
-  let model: CaptureModel
+  let levels: [Double]
+  let label: String
+  let sample: () -> Void
 
   var body: some View {
     HStack(spacing: 1) {
-      ForEach(model.levels.indices, id: \.self) { index in
+      ForEach(levels.indices, id: \.self) { index in
         Capsule()
-          .frame(width: 2, height: max(2, 16 * model.levels[index]))
+          .frame(width: 2, height: max(2, 16 * levels[index]))
       }
     }
     .frame(height: 16)
     .foregroundStyle(.tint)
     .accessibilityElement()
-    .accessibilityLabel("Audio level")
+    .accessibilityLabel(label)
     .task {
       while !Task.isCancelled {
-        model.sampleLevel()
+        sample()
         try? await Task.sleep(for: .milliseconds(50))
       }
     }

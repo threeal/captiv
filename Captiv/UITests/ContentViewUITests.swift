@@ -70,6 +70,27 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertFalse(app.otherElements["Audio level"].exists)
   }
 
+  @MainActor func testSelectingMicrophoneShowsItsLevel() {
+    let app = launch([
+      "CAPTIV_AUDIO_INPUTS": "Capture Card,MacBook Air Microphone"
+    ])
+
+    let picker = app.popUpButtons["Microphone"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
+    XCTAssertEqual(picker.value as? String, "None")
+    XCTAssertFalse(app.otherElements["Microphone level"].exists)
+
+    picker.click()
+    app.menuItems["MacBook Air Microphone"].click()
+    XCTAssertEqual(picker.value as? String, "MacBook Air Microphone")
+    XCTAssert(app.otherElements["Microphone level"].exists)
+    XCTAssertEqual(app.popUpButtons["Audio input"].value as? String, "Capture Card")
+
+    picker.click()
+    app.menuItems["None"].click()
+    XCTAssertFalse(app.otherElements["Microphone level"].exists)
+  }
+
   @MainActor func testSelectingVideoInputAndMode() {
     let app = launch([
       "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"

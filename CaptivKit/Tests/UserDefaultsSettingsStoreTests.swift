@@ -28,6 +28,7 @@ private func makeDefaults(json: String) -> UserDefaults {
     videoInput: .input(card),
     cameraInput: .input(camera),
     cameraPlacement: CameraPlacement(x: 0, y: 0.5, width: 0.4),
+    microphoneInput: .input(microphone),
     audioModes: ["mic": AudioModeSetting(mono)],
     videoModes: ["card": VideoModeSetting(fast)],
     cameraModes: ["cam": VideoModeSetting(small)],

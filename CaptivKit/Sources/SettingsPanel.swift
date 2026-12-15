@@ -26,26 +26,12 @@ struct SettingsPanel: View {
       }
       videoSection
       audioSection
-      if model.canShowCamera {
-        Section("Camera") {
-          InputPicker(title: "Camera", selection: model.camera)
-          if let mode = model.selectedCameraMode {
-            // Stays showing the remembered mode while the camera is disconnected, to be shown again once it reconnects.
-            VideoModePickers(
-              identifierPrefix: "Camera",
-              mode: mode,
-              encodings: model.cameraEncodings,
-              resolutions: model.cameraResolutions,
-              frameRates: model.cameraFrameRates,
-              selectEncoding: model.selectCameraEncoding,
-              selectResolution: model.selectCameraResolution,
-              selectFrameRate: model.selectCameraFrameRate
-            )
-            .disabled(model.camera.missingInput != nil)
-          }
-        }
+      if model.canShowCamera || model.canRecordMicrophone {
+        playerSection
       }
-      if model.canPlayAudio || model.canPlayVideo {
+      if model.canPlayAudio || model.canPlayVideo || model.canShowCamera
+        || model.canRecordMicrophone
+      {
         recordingSection
       }
     }
@@ -53,6 +39,39 @@ struct SettingsPanel: View {
     .scrollContentBackground(.hidden)
     .glassEffect(in: .rect(cornerRadius: 24))
     .disabled(model.isRecording)
+  }
+
+  /// The player's camera, shown over the picture, and microphone, recorded but not played.
+  private var playerSection: some View {
+    Section("Player") {
+      if model.canShowCamera {
+        InputPicker(title: "Camera", selection: model.camera)
+        if let mode = model.selectedCameraMode {
+          // Stays showing the remembered mode while the camera is disconnected, to be shown again once it reconnects.
+          VideoModePickers(
+            identifierPrefix: "Camera",
+            mode: mode,
+            encodings: model.cameraEncodings,
+            resolutions: model.cameraResolutions,
+            frameRates: model.cameraFrameRates,
+            selectEncoding: model.selectCameraEncoding,
+            selectResolution: model.selectCameraResolution,
+            selectFrameRate: model.selectCameraFrameRate
+          )
+          .disabled(model.camera.missingInput != nil)
+        }
+      }
+      if model.canRecordMicrophone {
+        InputPicker(title: "Microphone", selection: model.microphone)
+        if model.microphone.availableID != nil {
+          LabeledContent("Level") {
+            AudioLevelView(
+              levels: model.microphoneLevels, label: "Microphone level",
+              sample: model.sampleMicrophoneLevel)
+          }
+        }
+      }
+    }
   }
 
   @ViewBuilder private var videoSection: some View {
@@ -101,7 +120,7 @@ struct SettingsPanel: View {
         }
         if model.audio.availableID != nil {
           LabeledContent("Level") {
-            AudioLevelView(model: model)
+            AudioLevelView(levels: model.levels, label: "Audio level", sample: model.sampleLevel)
           }
         }
       }

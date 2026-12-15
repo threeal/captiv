@@ -21,10 +21,11 @@ public final class CaptureModel {
     var videoModeID: String?
   }
 
-  /// The camera showing, compared to tell camera playback only when it changes.
-  private struct ShowingCamera: Equatable {
-    var id: String
-    var modeID: String?
+  /// The player's camera and microphone capturing, compared to tell player playback only when they change.
+  private struct PlayerInputs: Equatable {
+    var cameraID: String?
+    var cameraModeID: String?
+    var microphoneID: String?
   }
 
   /// How many recent levels ``levels`` keeps.
@@ -38,6 +39,9 @@ public final class CaptureModel {
 
   /// The camera shown over the picture, none until one is chosen.
   public let camera: InputSelection
+
+  /// The player's microphone, recorded along with the camera without being played, none until one is chosen.
+  public let microphone: InputSelection
 
   /// Shows the playing video input.
   public let preview: any VideoPreview
@@ -86,6 +90,9 @@ public final class CaptureModel {
 
   /// The recent levels of the playing audio input, oldest first, each from 0 for silence to 1 for full scale.
   public private(set) var levels = Array(repeating: 0.0, count: levelCount)
+
+  /// The recent levels of the player's microphone, like ``levels``.
+  public private(set) var microphoneLevels = Array(repeating: 0.0, count: levelCount)
 
   /// The width of the video input's picture over its height, in the mode it plays in, or nil while it isn't showing or
   /// that mode isn't known.
@@ -190,6 +197,11 @@ public final class CaptureModel {
     hasCameraAccess != false && (!video.inputs.isEmpty || video.selectedID != nil)
   }
 
+  /// Whether there's a microphone to pick or one selected, with microphone access not denied.
+  public var canRecordMicrophone: Bool {
+    hasMicrophoneAccess != false && (!microphone.inputs.isEmpty || microphone.selectedID != nil)
+  }
+
   /// Whether there's a camera to pick or one selected, with camera access not denied.
   public var canShowCamera: Bool {
     hasCameraAccess != false && (!camera.inputs.isEmpty || camera.selectedID != nil)
@@ -197,7 +209,7 @@ public final class CaptureModel {
 
   @ObservationIgnored private var playing = PlayingInputs()
 
-  @ObservationIgnored private var showingCamera: ShowingCamera?
+  @ObservationIgnored private var player = PlayerInputs()
 
   /// The camera ``cameraModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var cameraModesInputID: String?
@@ -205,14 +217,14 @@ public final class CaptureModel {
   /// Whether the inputs' file is being recorded.
   @ObservationIgnored private var isRecordingInputs = false
 
-  /// Whether the camera's file is being recorded.
-  @ObservationIgnored private var isRecordingCamera = false
+  /// Whether the player's file is being recorded.
+  @ObservationIgnored private var isRecordingPlayer = false
 
   /// The size of the inputs' file, in bytes, as of the last sample, kept once it stops growing.
   @ObservationIgnored private var inputsBytes: Int64 = 0
 
-  /// The size of the camera's file, in bytes, as of the last sample, kept once it stops growing.
-  @ObservationIgnored private var cameraBytes: Int64 = 0
+  /// The size of the player's file, in bytes, as of the last sample, kept once it stops growing.
+  @ObservationIgnored private var playerBytes: Int64 = 0
 
   /// The video input ``videoModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var videoModesInputID: String?
@@ -223,11 +235,12 @@ public final class CaptureModel {
   private let audioModeProvider: any AudioModeProvider
   private let videoModeProvider: any VideoModeProvider
   private let playback: any CapturePlayback
-  private let cameraPlayback: any CameraPlayback
+  private let playerPlayback: any PlayerPlayback
   private let recorder: any CaptureRecorder
-  private let cameraRecorder: any CaptureRecorder
+  private let playerRecorder: any CaptureRecorder
   private let screenshots: any ScreenshotSaver
   private let levelSource: any AudioLevelSource
+  private let microphoneLevelSource: any AudioLevelSource
   private let sleepBlocker: any SleepBlocker
   private let microphoneAccess: any CaptureAccess
   private let cameraAccess: any CaptureAccess
@@ -240,16 +253,18 @@ public final class CaptureModel {
     audioInputs: any CaptureInputProvider,
     videoInputs: any CaptureInputProvider,
     cameraInputs: any CaptureInputProvider,
+    microphoneInputs: any CaptureInputProvider,
     audioModes audioModeProvider: any AudioModeProvider,
     videoModes videoModeProvider: any VideoModeProvider,
     playback: any CapturePlayback,
-    cameraPlayback: any CameraPlayback,
+    playerPlayback: any PlayerPlayback,
     recorder: any CaptureRecorder,
-    cameraRecorder: any CaptureRecorder,
+    playerRecorder: any CaptureRecorder,
     screenshots: any ScreenshotSaver,
     preview: any VideoPreview,
     cameraPreview: any VideoPreview,
     levels levelSource: any AudioLevelSource,
+    microphoneLevels microphoneLevelSource: any AudioLevelSource,
     sleepBlocker: any SleepBlocker,
     microphoneAccess: any CaptureAccess,
     cameraAccess: any CaptureAccess,
@@ -258,16 +273,18 @@ public final class CaptureModel {
     audio = InputSelection(provider: audioInputs)
     video = InputSelection(provider: videoInputs)
     camera = InputSelection(provider: cameraInputs)
+    microphone = InputSelection(provider: microphoneInputs)
     self.audioModeProvider = audioModeProvider
     self.videoModeProvider = videoModeProvider
     self.playback = playback
-    self.cameraPlayback = cameraPlayback
+    self.playerPlayback = playerPlayback
     self.recorder = recorder
-    self.cameraRecorder = cameraRecorder
+    self.playerRecorder = playerRecorder
     self.screenshots = screenshots
     self.preview = preview
     self.cameraPreview = cameraPreview
     self.levelSource = levelSource
+    self.microphoneLevelSource = microphoneLevelSource
     self.sleepBlocker = sleepBlocker
     self.microphoneAccess = microphoneAccess
     self.cameraAccess = cameraAccess
@@ -285,9 +302,13 @@ public final class CaptureModel {
       self?.updatePlayback()
       self?.saveSettings()
     }
+    microphone.onChange = { [weak self] in
+      self?.updatePlayerInputs()
+      self?.saveSettings()
+    }
     camera.onChange = { [weak self] in
       self?.updateCameraModes()
-      self?.updateCameraPlayback()
+      self?.updatePlayerInputs()
       self?.saveSettings()
     }
   }
@@ -299,7 +320,7 @@ public final class CaptureModel {
     hasMicrophoneAccess = await microphoneAccess.requestAccess()
     hasCameraAccess = await cameraAccess.requestAccess()
     updatePlayback()
-    updateCameraPlayback()
+    updatePlayerInputs()
   }
 
   /// Lists the audio and video inputs and the cameras again, selects the saved input of each, or its default when none
@@ -310,11 +331,12 @@ public final class CaptureModel {
     audio.refresh(restoring: settings.audioInput)
     video.refresh(restoring: settings.videoInput)
     camera.refresh(restoring: settings.cameraInput ?? .noInput)
+    microphone.refresh(restoring: settings.microphoneInput ?? .noInput)
     updateAudioModes()
     updateVideoModes()
     updateCameraModes()
     updatePlayback()
-    updateCameraPlayback()
+    updatePlayerInputs()
   }
 
   /// Lists the audio and video inputs and the cameras again each time one connects or disconnects, until the calling
@@ -324,6 +346,7 @@ public final class CaptureModel {
       group.addTask { await self.audio.watch() }
       group.addTask { await self.video.watch() }
       group.addTask { await self.camera.watch() }
+      group.addTask { await self.microphone.watch() }
     }
   }
 
@@ -413,7 +436,7 @@ public final class CaptureModel {
     if let inputID = camera.selectedID, let mode = selectedCameraMode {
       settings.cameraModes[inputID] = VideoModeSetting(mode)
     }
-    updateCameraPlayback()
+    updatePlayerInputs()
     saveSettings()
   }
 
@@ -459,7 +482,7 @@ public final class CaptureModel {
   /// Starts recording while not recording, or stops recording while recording.
   ///
   /// The playing inputs are recorded into one file, and the showing camera into another, named after the first with
-  /// "-camera" added, each only when there's something to record. Nothing starts while neither is.
+  /// "-player" added, each only when there's something to record. Nothing starts while neither is.
   public func toggleRecording() {
     if isRecording {
       stopRecording()
@@ -472,14 +495,14 @@ public final class CaptureModel {
       recorder.startRecording(named: name, quality: quality)
       isRecordingInputs = true
     }
-    if showingCamera != nil {
-      cameraRecorder.startRecording(named: "\(name)-camera", quality: quality)
-      isRecordingCamera = true
+    if player.cameraID != nil || player.microphoneID != nil {
+      playerRecorder.startRecording(named: "\(name)-player", quality: quality)
+      isRecordingPlayer = true
     }
-    if isRecordingInputs || isRecordingCamera {
+    if isRecordingInputs || isRecordingPlayer {
       recordingStart = start
       inputsBytes = 0
-      cameraBytes = 0
+      playerBytes = 0
       recordedBytes = 0
     }
   }
@@ -505,22 +528,32 @@ public final class CaptureModel {
         isRecordingInputs = false
       }
     }
-    if isRecordingCamera {
-      if let bytes = cameraRecorder.recordedBytes() {
-        cameraBytes = bytes
+    if isRecordingPlayer {
+      if let bytes = playerRecorder.recordedBytes() {
+        playerBytes = bytes
       } else {
-        isRecordingCamera = false
+        isRecordingPlayer = false
       }
     }
-    recordedBytes = inputsBytes + cameraBytes
+    recordedBytes = inputsBytes + playerBytes
     endRecordingIfDone()
   }
 
   /// Reads the playing audio input's level now, adding it to ``levels`` and dropping the oldest.
   public func sampleLevel() {
-    let decibels = levelSource.level() ?? Self.silentDecibels
-    let level = Double(1 - min(max(decibels / Self.silentDecibels, 0), 1))
-    levels = Array(levels.dropFirst()) + [level]
+    levels = Self.adding(levelSource.level(), to: levels)
+  }
+
+  /// Reads the player's microphone's level now, adding it to ``microphoneLevels`` and dropping the oldest.
+  public func sampleMicrophoneLevel() {
+    microphoneLevels = Self.adding(microphoneLevelSource.level(), to: microphoneLevels)
+  }
+
+  /// The given levels without the oldest, and with the given one in dB after them, from 0 for silence, or when there's
+  /// none, to 1 for full scale.
+  private static func adding(_ decibels: Float?, to levels: [Double]) -> [Double] {
+    let level = Double(1 - min(max((decibels ?? silentDecibels) / silentDecibels, 0), 1))
+    return Array(levels.dropFirst()) + [level]
   }
 
   /// Plays each selected input whose access is allowed, and keeps the Mac awake while any plays.
@@ -546,17 +579,20 @@ public final class CaptureModel {
     sleepBlocker.setBlocking(next.audioID != nil || next.videoID != nil)
   }
 
-  /// Shows the selected camera while camera access is allowed, stopping the camera's file once it no longer shows.
-  private func updateCameraPlayback() {
-    let next =
-      hasCameraAccess == true
-      ? camera.availableID.map { ShowingCamera(id: $0, modeID: selectedCameraModeID) } : nil
-    guard next != showingCamera else { return }
-    if next == nil {
-      stopRecordingCamera()
+  /// Shows the selected camera while camera access is allowed, and captures the selected microphone while microphone
+  /// access is, stopping the player's file once neither is left.
+  private func updatePlayerInputs() {
+    var next = PlayerInputs()
+    next.cameraID = hasCameraAccess == true ? camera.availableID : nil
+    next.cameraModeID = next.cameraID != nil ? selectedCameraModeID : nil
+    next.microphoneID = hasMicrophoneAccess == true ? microphone.availableID : nil
+    guard next != player else { return }
+    if next.cameraID == nil && next.microphoneID == nil {
+      stopRecordingPlayer()
     }
-    showingCamera = next
-    cameraPlayback.play(cameraInputID: next?.id, modeID: next?.modeID)
+    player = next
+    playerPlayback.play(
+      cameraInputID: next.cameraID, modeID: next.cameraModeID, microphoneInputID: next.microphoneID)
   }
 
   /// Lists the selected camera's modes and selects the one closest to the mode last chosen for it, or the one it's in
@@ -622,6 +658,7 @@ public final class CaptureModel {
     settings.audioInput = audio.setting
     settings.videoInput = video.setting
     settings.cameraInput = camera.setting
+    settings.microphoneInput = microphone.setting
     settings.cameraPlacement = cameraPlacement
     settings.recordingQuality = recordingQuality
     settingsStore.save(settings)
@@ -629,7 +666,7 @@ public final class CaptureModel {
 
   private func stopRecording() {
     stopRecordingInputs()
-    stopRecordingCamera()
+    stopRecordingPlayer()
   }
 
   /// Stops the inputs' file, if it's recording, ending the recording once the camera's isn't either.
@@ -640,16 +677,16 @@ public final class CaptureModel {
     endRecordingIfDone()
   }
 
-  /// Stops the camera's file, if it's recording, ending the recording once the inputs' isn't either.
-  private func stopRecordingCamera() {
-    guard isRecordingCamera else { return }
-    cameraRecorder.stopRecording()
-    isRecordingCamera = false
+  /// Stops the player's file, if it's recording, ending the recording once the inputs' isn't either.
+  private func stopRecordingPlayer() {
+    guard isRecordingPlayer else { return }
+    playerRecorder.stopRecording()
+    isRecordingPlayer = false
     endRecordingIfDone()
   }
 
   private func endRecordingIfDone() {
-    if !isRecordingInputs && !isRecordingCamera {
+    if !isRecordingInputs && !isRecordingPlayer {
       recordingStart = nil
     }
   }
