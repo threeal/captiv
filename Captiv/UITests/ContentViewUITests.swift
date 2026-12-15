@@ -75,7 +75,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
       "CAPTIV_AUDIO_INPUTS": "Capture Card,MacBook Air Microphone"
     ])
 
-    let picker = app.popUpButtons["Microphone"]
+    let picker = app.popUpButtons["Microphone input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
     XCTAssertEqual(picker.value as? String, "None")
     XCTAssertFalse(app.otherElements["Microphone level"].exists)
@@ -151,7 +151,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
     videoPicker.click()
     videoPicker.menuItems["None"].click()
 
-    let picker = app.popUpButtons["Camera"]
+    let picker = app.popUpButtons["Camera input"]
     XCTAssertEqual(picker.value as? String, "None")
     let preview = app.descendants(matching: .any)["Camera preview"].firstMatch
     XCTAssertFalse(preview.exists)
@@ -193,7 +193,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
       "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"
     ])
 
-    let picker = app.popUpButtons["Camera"]
+    let picker = app.popUpButtons["Camera input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
     picker.click()
     picker.menuItems["FaceTime HD Camera"].click()

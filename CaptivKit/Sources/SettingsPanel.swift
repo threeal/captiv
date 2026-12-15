@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The settings over the picture, grouped by source, then the camera, then recording, scrolling when they don't fit.
+/// The settings over the picture, grouped by the console's video and audio, then the player's camera and microphone,
+/// then recording, scrolling when they don't fit.
 ///
-/// Each source's group holds its input picker and the settings of its mode, or says why it can't play.
+/// Each group holds its input picker and the settings of its mode, or says why it can't play.
 /// While recording, the settings are disabled, since the file keeps the inputs and modes it started with.
 struct SettingsPanel: View {
   /// The Camera section of System Settings' Privacy & Security.
@@ -26,8 +27,13 @@ struct SettingsPanel: View {
       }
       videoSection
       audioSection
-      if model.canShowCamera || model.canRecordMicrophone {
-        playerSection
+      if model.canShowCamera {
+        cameraSection
+      }
+      if model.canRecordMicrophone {
+        Section("Microphone") {
+          InputPicker(title: "Microphone input", selection: model.microphone)
+        }
       }
       if model.canPlayAudio || model.canPlayVideo || model.canShowCamera
         || model.canRecordMicrophone
@@ -41,28 +47,23 @@ struct SettingsPanel: View {
     .disabled(model.isRecording)
   }
 
-  /// The player's camera, shown over the picture, and microphone, recorded but not played.
-  private var playerSection: some View {
-    Section("Player") {
-      if model.canShowCamera {
-        InputPicker(title: "Camera", selection: model.camera)
-        if let mode = model.selectedCameraMode {
-          // Stays showing the remembered mode while the camera is disconnected, to be shown again once it reconnects.
-          VideoModePickers(
-            identifierPrefix: "Camera",
-            mode: mode,
-            encodings: model.cameraEncodings,
-            resolutions: model.cameraResolutions,
-            frameRates: model.cameraFrameRates,
-            selectEncoding: model.selectCameraEncoding,
-            selectResolution: model.selectCameraResolution,
-            selectFrameRate: model.selectCameraFrameRate
-          )
-          .disabled(model.camera.missingInput != nil)
-        }
-      }
-      if model.canRecordMicrophone {
-        InputPicker(title: "Microphone", selection: model.microphone)
+  /// The player's camera, shown over the picture.
+  private var cameraSection: some View {
+    Section("Camera") {
+      InputPicker(title: "Camera input", selection: model.camera)
+      if let mode = model.selectedCameraMode {
+        // Stays showing the remembered mode while the camera is disconnected, to be shown again once it reconnects.
+        VideoModePickers(
+          identifierPrefix: "Camera",
+          mode: mode,
+          encodings: model.cameraEncodings,
+          resolutions: model.cameraResolutions,
+          frameRates: model.cameraFrameRates,
+          selectEncoding: model.selectCameraEncoding,
+          selectResolution: model.selectCameraResolution,
+          selectFrameRate: model.selectCameraFrameRate
+        )
+        .disabled(model.camera.missingInput != nil)
       }
     }
   }
