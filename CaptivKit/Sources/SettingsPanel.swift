@@ -66,6 +66,8 @@ struct SettingsPanel: View {
   private var cameraSection: some View {
     Section("Camera") {
       InputPicker(title: "Camera input", selection: model.camera)
+      Toggle("Mirror", isOn: Binding(get: { model.mirrorsCamera }, set: model.mirrorCamera))
+        .accessibilityIdentifier("Mirror camera")
       if let mode = model.selectedCameraMode {
         // Stays showing the remembered mode while the camera is disconnected, to be shown again once it reconnects.
         VideoModePickers(

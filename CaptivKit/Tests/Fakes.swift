@@ -77,6 +77,11 @@ struct Shown: Equatable {
 
 final class RecordingPlayerPlayback: PlayerPlayback {
   private(set) var shown: [Shown] = []
+  private(set) var mirrored: [Bool] = []
+
+  func mirrorPreview(_ mirrored: Bool) {
+    self.mirrored.append(mirrored)
+  }
 
   func play(
     cameraInputID: String?, cameraModeID: String?, microphoneInputID: String?,

@@ -8,6 +8,8 @@ import CaptivKit
 /// Recording receives the frames through a data output that stays in the session and keeps delivering even while not
 /// recording, since enabling one on a running session reconfigures it and blanks the preview.
 /// Every change to the session runs on one serial queue, since starting a session blocks until it's running.
+/// Mirroring is set on the preview layer's connection alone, on the main thread, so the recorded frames stay as the
+/// camera sees them. The session makes that connection anew whenever the camera changes, so it's set again each time.
 public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, VideoPreview,
   AudioLevelSource, @unchecked Sendable
 {
@@ -16,6 +18,8 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
   private var input: AVCaptureDeviceInput?
   private var microphoneInput: AVCaptureDeviceInput?
   private let recorder = MovieRecorder()
+  @MainActor private weak var previewLayer: AVCaptureVideoPreviewLayer?
+  @MainActor private var mirrorsPreview = false
 
   public init() {
     if session.canAddOutput(recorder.videoOutput) {
@@ -57,7 +61,21 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
       }
 
       self.session.run(while: self.input != nil || self.microphoneInput != nil)
+      Task { @MainActor in self.applyMirroring() }
     }
+  }
+
+  @MainActor public func mirrorPreview(_ mirrored: Bool) {
+    mirrorsPreview = mirrored
+    applyMirroring()
+  }
+
+  @MainActor private func applyMirroring() {
+    guard let connection = previewLayer?.connection, connection.isVideoMirroringSupported else {
+      return
+    }
+    connection.automaticallyAdjustsVideoMirroring = false
+    connection.isVideoMirrored = mirrorsPreview
   }
 
   public func startRecording(named name: String, quality: Double) {
@@ -88,6 +106,9 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
   }
 
   @MainActor public func makeView() -> NSView {
-    PreviewLayerView(session: session, gravity: .resizeAspectFill)
+    let view = PreviewLayerView(session: session, gravity: .resizeAspectFill)
+    previewLayer = view.previewLayer
+    applyMirroring()
+    return view
   }
 }

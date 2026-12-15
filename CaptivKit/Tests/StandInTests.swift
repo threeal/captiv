@@ -35,6 +35,7 @@ import Testing
   BlankPlayerPlayback().play(
     cameraInputID: "FaceTime HD Camera", cameraModeID: "1080p60",
     microphoneInputID: "MacBook Air Microphone", microphoneModeID: "48k-stereo-16")
+  BlankPlayerPlayback().mirrorPreview(true)
 }
 
 @Test func blankVideoPreviewMakesAnEmptyView() {

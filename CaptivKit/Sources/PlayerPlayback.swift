@@ -6,6 +6,10 @@ public protocol PlayerPlayback {
   func play(
     cameraInputID: String?, cameraModeID: String?, microphoneInputID: String?,
     microphoneModeID: String?)
+
+  /// Flips the camera's preview horizontally like a mirror, or shows it as the camera sees it, without changing what's
+  /// recorded.
+  func mirrorPreview(_ mirrored: Bool)
 }
 
 /// Shows no camera and captures no microphone, whatever is given.
@@ -16,4 +20,6 @@ public struct BlankPlayerPlayback: PlayerPlayback {
     cameraInputID: String?, cameraModeID: String?, microphoneInputID: String?,
     microphoneModeID: String?
   ) {}
+
+  public func mirrorPreview(_ mirrored: Bool) {}
 }

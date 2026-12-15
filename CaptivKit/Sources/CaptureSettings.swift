@@ -66,6 +66,9 @@ public struct CaptureSettings: Equatable {
   /// Where the camera preview sits on the picture.
   public var cameraPlacement: CameraPlacement?
 
+  /// Whether the camera preview is mirrored.
+  public var mirrorsCamera: Bool?
+
   /// The player's microphone, recorded along with the camera.
   public var microphoneInput: InputSetting?
 
@@ -90,6 +93,7 @@ public struct CaptureSettings: Equatable {
     videoInput: InputSetting? = nil,
     cameraInput: InputSetting? = nil,
     cameraPlacement: CameraPlacement? = nil,
+    mirrorsCamera: Bool? = nil,
     microphoneInput: InputSetting? = nil,
     audioModes: [String: AudioModeSetting] = [:],
     videoModes: [String: VideoModeSetting] = [:],
@@ -101,6 +105,7 @@ public struct CaptureSettings: Equatable {
     self.videoInput = videoInput
     self.cameraInput = cameraInput
     self.cameraPlacement = cameraPlacement
+    self.mirrorsCamera = mirrorsCamera
     self.microphoneInput = microphoneInput
     self.audioModes = audioModes
     self.videoModes = videoModes
