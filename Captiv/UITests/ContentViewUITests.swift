@@ -1,20 +1,33 @@
 import XCTest
 
 nonisolated final class ContentViewUITests: XCTestCase {
-  /// Launches Captiv with the given environment, hiding the pointer after a second of stillness.
+  /// Launches Captiv with the given environment, hiding the monitor's controls after 3 seconds of stillness, long enough
+  /// to find them once they show.
   @MainActor private func launch(_ environment: [String: String]) -> XCUIApplication {
     let app = XCUIApplication()
     // Numbers like "44.1 kHz" are written in the app's locale, so fix it to keep the names the tests look for.
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     app.launchEnvironment = environment
-    app.launchEnvironment["CAPTIV_POINTER_HIDE_DELAY"] = "1"
+    app.launchEnvironment["CAPTIV_POINTER_HIDE_DELAY"] = "3"
     app.launch()
     return app
   }
 
-  /// Clicks the picture near the window's top-left corner, outside the panel.
-  @MainActor private func clickPicture(of app: XCUIApplication) {
-    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).click()
+  /// Starts monitoring from the setup page.
+  @MainActor private func startMonitoring(_ app: XCUIApplication) {
+    let start = app.buttons["Start"]
+    XCTAssert(start.waitForExistence(timeout: 5))
+    start.click()
+    XCTAssert(start.waitForNonExistence(timeout: 5))
+  }
+
+  /// Moves the pointer over the monitor to show its controls, then goes back to setup.
+  @MainActor private func leaveMonitor(_ app: XCUIApplication) {
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)).hover()
+    let back = app.buttons["Back"]
+    XCTAssert(back.waitForExistence(timeout: 5))
+    back.click()
+    XCTAssert(app.buttons["Start"].waitForExistence(timeout: 5))
   }
 
   @MainActor func testShowsNoCaptureDeviceWithoutInputs() {
@@ -23,7 +36,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
       "CAPTIV_VIDEO_INPUTS": "",
     ])
 
-    XCTAssert(app.staticTexts["No capture device connected."].waitForExistence(timeout: 5))
+    XCTAssert(app.staticTexts["No capture device is connected."].waitForExistence(timeout: 5))
     XCTAssertFalse(app.popUpButtons.firstMatch.exists)
     XCTAssertFalse(app.sliders["Quality"].exists)
   }
@@ -35,7 +48,6 @@ nonisolated final class ContentViewUITests: XCTestCase {
 
     let picker = app.popUpButtons["Audio input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
-    XCTAssert(app.otherElements["Audio level"].exists)
     XCTAssertEqual(picker.value as? String, "Capture Card")
 
     picker.click()
@@ -67,10 +79,9 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")
     XCTAssertFalse(sampleRate.exists)
-    XCTAssertFalse(app.otherElements["Audio level"].exists)
   }
 
-  @MainActor func testSelectingMicrophoneShowsItsLevel() {
+  @MainActor func testMonitorShowsAudioAndMicrophoneLevels() {
     let app = launch([
       "CAPTIV_AUDIO_INPUTS": "Capture Card,MacBook Air Microphone"
     ])
@@ -78,23 +89,28 @@ nonisolated final class ContentViewUITests: XCTestCase {
     let picker = app.popUpButtons["Microphone input"]
     XCTAssert(picker.waitForExistence(timeout: 5))
     XCTAssertEqual(picker.value as? String, "None")
+    XCTAssertFalse(app.otherElements["Audio level"].exists)
+
+    startMonitoring(app)
+    let level = app.otherElements["Audio level"]
+    XCTAssert(level.waitForExistence(timeout: 5))
     XCTAssertFalse(app.otherElements["Microphone level"].exists)
 
+    // The levels hide along with the controls, but stay while recording.
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssert(level.waitForNonExistence(timeout: 5))
+    app.typeKey("r", modifierFlags: [])
+    XCTAssert(level.waitForExistence(timeout: 5))
+    app.typeKey("r", modifierFlags: [])
+
+    leaveMonitor(app)
     picker.click()
     app.menuItems["MacBook Air Microphone"].click()
     XCTAssertEqual(picker.value as? String, "MacBook Air Microphone")
-    XCTAssert(app.otherElements["Microphone level"].exists)
     XCTAssertEqual(app.popUpButtons["Audio input"].value as? String, "Capture Card")
 
-    picker.click()
-    app.menuItems["None"].click()
-    XCTAssertFalse(app.otherElements["Microphone level"].exists)
-
-    picker.click()
-    app.menuItems["MacBook Air Microphone"].click()
-    app.typeKey(.escape, modifierFlags: [])
-    XCTAssert(picker.waitForNonExistence(timeout: 5))
-    XCTAssert(app.otherElements["Microphone level"].exists)
+    startMonitoring(app)
+    XCTAssert(app.otherElements["Microphone level"].waitForExistence(timeout: 5))
     XCTAssert(app.otherElements["Audio level"].exists)
   }
 
@@ -109,7 +125,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertFalse(sampleRate.exists)
 
     picker.click()
-    app.menuItems["MacBook Air Microphone"].click()
+    picker.menuItems["MacBook Air Microphone"].click()
     let channels = app.popUpButtons["Microphone channels"]
     let bitDepth = app.popUpButtons["Microphone bit depth"]
     XCTAssertEqual(sampleRate.value as? String, "48 kHz")
@@ -117,17 +133,20 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertEqual(bitDepth.value as? String, "16-bit")
 
     bitDepth.click()
-    app.menuItems["24-bit"].click()
+    bitDepth.menuItems["24-bit"].click()
     XCTAssertEqual(bitDepth.value as? String, "24-bit")
 
     channels.click()
-    app.menuItems["Mono"].click()
+    channels.menuItems["Mono"].click()
     XCTAssertEqual(channels.value as? String, "Mono")
 
     sampleRate.click()
-    app.menuItems["44.1 kHz"].click()
+    sampleRate.menuItems["44.1 kHz"].click()
     XCTAssertEqual(sampleRate.value as? String, "44.1 kHz")
-    XCTAssertEqual(app.popUpButtons["Sample rate"].value as? String, "48 kHz")
+    // Matched by identifier alone, since the microphone's pop-up shares its label.
+    let audioSampleRate = app.popUpButtons
+      .matching(NSPredicate(format: "identifier == 'Sample rate'")).element
+    XCTAssertEqual(audioSampleRate.value as? String, "48 kHz")
   }
 
   @MainActor func testSelectingVideoInputAndMode() {
@@ -177,7 +196,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
       "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"
     ])
 
-    // Leaves the video input's mode pickers out, so the camera's fit in the panel.
+    // Leaves the video input's mode pickers out, so the camera's fit in the window.
     let videoPicker = app.popUpButtons["Video input"]
     XCTAssert(videoPicker.waitForExistence(timeout: 5))
     videoPicker.click()
@@ -197,7 +216,6 @@ nonisolated final class ContentViewUITests: XCTestCase {
     picker.click()
     picker.menuItems["FaceTime HD Camera"].click()
     XCTAssertEqual(picker.value as? String, "FaceTime HD Camera")
-    XCTAssert(preview.waitForExistence(timeout: 5))
     XCTAssertEqual(encoding.value as? String, "YUV 4:2:0")
     XCTAssertEqual(resolution.value as? String, "1920×1080")
     XCTAssertEqual(frameRate.value as? String, "60 fps")
@@ -219,15 +237,20 @@ nonisolated final class ContentViewUITests: XCTestCase {
     mirror.click()
     XCTAssertEqual(mirror.value as? Int, 0)
 
+    startMonitoring(app)
+    XCTAssert(preview.waitForExistence(timeout: 5))
+
+    leaveMonitor(app)
     picker.click()
     picker.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")
-    XCTAssert(preview.waitForNonExistence(timeout: 5))
     XCTAssertFalse(encoding.exists)
     XCTAssertFalse(mirror.exists)
+    startMonitoring(app)
+    XCTAssertFalse(preview.exists)
   }
 
-  @MainActor func testMovingResizingAndClickingCameraPreview() {
+  @MainActor func testMovingAndResizingCameraPreview() {
     let app = launch([
       "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"
     ])
@@ -236,10 +259,9 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(picker.waitForExistence(timeout: 5))
     picker.click()
     picker.menuItems["FaceTime HD Camera"].click()
+    startMonitoring(app)
     let preview = app.descendants(matching: .any)["Camera preview"].firstMatch
     XCTAssert(preview.waitForExistence(timeout: 5))
-    app.typeKey(.escape, modifierFlags: [])
-    XCTAssert(picker.waitForNonExistence(timeout: 5))
 
     let window = app.windows.firstMatch
     let start = preview.frame
@@ -250,10 +272,12 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertLessThan(moved.midX, start.midX)
     XCTAssertLessThan(moved.midY, start.midY)
     XCTAssertEqual(moved.width, start.width, accuracy: 1)
-    XCTAssertFalse(picker.exists)
 
-    preview.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+    // The corners only resize while the controls show, which moving onto them does.
+    let corner = preview.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
       .withOffset(CGVector(dx: -4, dy: -4))
+    corner.hover()
+    corner
       .click(
         forDuration: 0.2,
         thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8)))
@@ -262,104 +286,88 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertEqual(resized.minX, moved.minX, accuracy: 1)
     XCTAssertEqual(resized.minY, moved.minY, accuracy: 1)
 
+    // Clicking it without dragging hides the controls, like a click on the picture.
+    let back = app.buttons["Back"]
+    XCTAssert(back.exists)
     preview.click()
-    XCTAssert(picker.waitForExistence(timeout: 5))
+    XCTAssert(back.waitForNonExistence(timeout: 5))
+    XCTAssertEqual(preview.frame, resized)
   }
 
-  @MainActor func testExplainsDeniedMicrophoneAccess() {
+  @MainActor func testStartingSaysWhenMicrophoneAccessIsDenied() {
     let app = launch([
       "CAPTIV_AUDIO_INPUTS": "Capture Card",
       "CAPTIV_MICROPHONE_ACCESS": "denied",
     ])
 
-    let text = app.staticTexts["Captiv needs microphone access to play the capture card's audio."]
-    XCTAssert(text.waitForExistence(timeout: 5))
-    XCTAssert(app.links["Open Privacy & Security Settings"].exists)
+    XCTAssert(app.popUpButtons["Audio input"].waitForExistence(timeout: 5))
+    let start = app.buttons["Start"]
+    start.click()
+    let alert = app.sheets.firstMatch
+    XCTAssert(alert.staticTexts["No microphone access"].waitForExistence(timeout: 5))
+    alert.buttons["Cancel"].click()
+    XCTAssert(alert.waitForNonExistence(timeout: 5))
+    XCTAssert(start.exists)
 
-    // The input stays choosable, and choosing none leaves nothing that needs the access.
-    let picker = app.popUpButtons["Audio input"]
-    XCTAssertEqual(picker.value as? String, "Capture Card")
-    picker.click()
-    picker.menuItems["None"].click()
-    XCTAssert(text.waitForNonExistence(timeout: 5))
-    XCTAssertFalse(app.links["Open Privacy & Security Settings"].exists)
-
-    // The microphone says the same once one is chosen.
-    let microphonePicker = app.popUpButtons["Microphone input"]
-    XCTAssertEqual(microphonePicker.value as? String, "None")
-    microphonePicker.click()
-    microphonePicker.menuItems["Capture Card"].click()
-    let microphoneText = app.staticTexts[
-      "Captiv needs microphone access to record your microphone."]
-    XCTAssert(microphoneText.waitForExistence(timeout: 5))
-    XCTAssert(app.links["Open Privacy & Security Settings"].exists)
+    // Opening System Settings stays on the setup page too.
+    start.click()
+    XCTAssert(alert.waitForExistence(timeout: 5))
+    alert.buttons["Open System Settings"].click()
+    XCTAssert(alert.waitForNonExistence(timeout: 5))
+    XCTAssert(start.exists)
   }
 
-  @MainActor func testExplainsDeniedCameraAccess() {
+  @MainActor func testStartingAnywayWithoutAccessSaysSoOnTheMonitor() {
     let app = launch([
+      "CAPTIV_AUDIO_INPUTS": "Capture Card",
       "CAPTIV_VIDEO_INPUTS": "Capture Card",
+      "CAPTIV_MICROPHONE_ACCESS": "denied",
       "CAPTIV_CAMERA_ACCESS": "denied",
     ])
 
-    let text = app.staticTexts["Captiv needs camera access to show the capture card's picture."]
-    XCTAssert(text.waitForExistence(timeout: 5))
-    XCTAssert(app.links["Open Privacy & Security Settings"].exists)
-
-    // The input stays choosable, and choosing none leaves nothing that needs the access.
-    let picker = app.popUpButtons["Video input"]
-    XCTAssertEqual(picker.value as? String, "Capture Card")
-    picker.click()
-    picker.menuItems["None"].click()
-    XCTAssert(text.waitForNonExistence(timeout: 5))
-    XCTAssertFalse(app.links["Open Privacy & Security Settings"].exists)
-
-    // The camera says the same once one is chosen.
-    let cameraPicker = app.popUpButtons["Camera input"]
-    XCTAssertEqual(cameraPicker.value as? String, "None")
-    cameraPicker.click()
-    cameraPicker.menuItems["Capture Card"].click()
-    let cameraText = app.staticTexts["Captiv needs camera access to show your camera."]
-    XCTAssert(cameraText.waitForExistence(timeout: 5))
-    XCTAssert(app.links["Open Privacy & Security Settings"].exists)
+    XCTAssert(app.popUpButtons["Video input"].waitForExistence(timeout: 5))
+    app.buttons["Start"].click()
+    let alert = app.sheets.firstMatch
+    XCTAssert(alert.staticTexts["No camera or microphone access"].waitForExistence(timeout: 5))
+    alert.buttons["Start Anyway"].click()
+    XCTAssert(app.staticTexts["No camera access"].waitForExistence(timeout: 5))
+    XCTAssert(app.staticTexts["No microphone access"].exists)
   }
 
-  @MainActor func testHidingPanelWithEscapeAndShowingWithClick() {
+  @MainActor func testEscapeAndClicksShowAndHideControls() {
     let app = launch(["CAPTIV_VIDEO_INPUTS": "Capture Card"])
 
-    let picker = app.popUpButtons["Video input"]
-    XCTAssert(picker.waitForExistence(timeout: 5))
+    startMonitoring(app)
+    let back = app.buttons["Back"]
+    XCTAssert(back.waitForExistence(timeout: 5))
     app.typeKey(.escape, modifierFlags: [])
-    XCTAssert(picker.waitForNonExistence(timeout: 5))
+    XCTAssert(back.waitForNonExistence(timeout: 5))
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssert(back.waitForExistence(timeout: 5))
 
-    // Moving the mouse no longer shows the panel, and lets the pointer hide once still.
-    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)).hover()
-    Thread.sleep(forTimeInterval: 2)
-    XCTAssertFalse(picker.exists)
-
-    clickPicture(of: app)
-    XCTAssert(picker.waitForExistence(timeout: 5))
+    // Moving onto the picture keeps them showing until the click hides them, and another click without moving shows
+    // them again.
+    let picture = app.windows.firstMatch.coordinate(
+      withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+    picture.click()
+    XCTAssert(back.waitForNonExistence(timeout: 5))
+    picture.click()
+    XCTAssert(back.waitForExistence(timeout: 5))
+    back.click()
+    XCTAssert(app.buttons["Start"].waitForExistence(timeout: 5))
+    XCTAssert(app.popUpButtons["Video input"].exists)
   }
 
-  @MainActor func testHidingPanelByClickingOutsideAndShowingWithCommandComma() {
-    let app = launch(["CAPTIV_VIDEO_INPUTS": "Capture Card"])
-
-    let picker = app.popUpButtons["Video input"]
-    XCTAssert(picker.waitForExistence(timeout: 5))
-    clickPicture(of: app)
-    XCTAssert(picker.waitForNonExistence(timeout: 5))
-    app.typeKey(",", modifierFlags: .command)
-    XCTAssert(picker.waitForExistence(timeout: 5))
-  }
-
-  @MainActor func testHidingPanelWithoutVideo() {
+  @MainActor func testControlsShowWhilePointerMovesAndHideOnceStill() {
     let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
 
-    let picker = app.popUpButtons["Audio input"]
-    XCTAssert(picker.waitForExistence(timeout: 5))
-    app.typeKey(.escape, modifierFlags: [])
-    XCTAssert(picker.waitForNonExistence(timeout: 5))
-    clickPicture(of: app)
-    XCTAssert(picker.waitForExistence(timeout: 5))
+    startMonitoring(app)
+    let back = app.buttons["Back"]
+    XCTAssert(back.waitForExistence(timeout: 5))
+    XCTAssert(back.waitForNonExistence(timeout: 10))
+
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)).hover()
+    XCTAssert(back.waitForExistence(timeout: 5))
   }
 
   @MainActor func testClosingWindowQuits() {
@@ -374,7 +382,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
   @MainActor func testQuittingOrClosingWhileRecordingAsksFirst() {
     let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
 
-    XCTAssert(app.popUpButtons["Audio input"].waitForExistence(timeout: 5))
+    startMonitoring(app)
     let indicator = app.descendants(matching: .any)["Recording indicator"].firstMatch
     app.typeKey("r", modifierFlags: [])
     XCTAssert(indicator.waitForExistence(timeout: 5))
@@ -387,8 +395,12 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(keep.waitForNonExistence(timeout: 5))
     XCTAssert(indicator.exists)
 
-    // Closing the window asks the same way, and stopping the recording quits.
-    app.windows.firstMatch.buttons[XCUIIdentifierCloseWindow].click()
+    // Closing the window, whose buttons show with the controls, asks the same way, and stopping the recording quits.
+    let window = app.windows.firstMatch
+    window.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)).hover()
+    let close = window.buttons[XCUIIdentifierCloseWindow]
+    XCTAssert(close.waitForExistence(timeout: 5))
+    close.click()
     let quit = app.sheets.buttons["Stop Recording and Quit"]
     XCTAssert(quit.waitForExistence(timeout: 5))
     quit.click()
@@ -402,28 +414,44 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertEqual(app.staticTexts["Quality value"].value as? String, "95")
   }
 
-  @MainActor func testTogglingRecordingWithKey() {
+  @MainActor func testTogglingRecordingWithKeyAndStoppingItByLeaving() {
     let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
 
-    let picker = app.popUpButtons["Audio input"]
-    XCTAssert(picker.waitForExistence(timeout: 5))
-    let quality = app.sliders["Quality"]
-
+    startMonitoring(app)
     let indicator = app.descendants(matching: .any)["Recording indicator"].firstMatch
     XCTAssertFalse(indicator.exists)
 
     app.typeKey("r", modifierFlags: [])
     XCTAssert(indicator.waitForExistence(timeout: 5))
-    XCTAssertFalse(picker.isEnabled)
-    XCTAssertFalse(quality.isEnabled)
-
     app.typeKey("r", modifierFlags: [])
     XCTAssert(indicator.waitForNonExistence(timeout: 5))
-    XCTAssert(picker.isEnabled)
+
+    // Leaving while recording asks first, and staying keeps recording.
+    app.typeKey("r", modifierFlags: [])
+    XCTAssert(indicator.waitForExistence(timeout: 5))
+    let back = app.buttons["Back"]
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)).hover()
+    XCTAssert(back.waitForExistence(timeout: 5))
+    back.click()
+    let stop = app.sheets.buttons["Stop Recording"]
+    XCTAssert(stop.waitForExistence(timeout: 5))
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssert(stop.waitForNonExistence(timeout: 5))
+    XCTAssert(indicator.exists)
+
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)).hover()
+    XCTAssert(back.waitForExistence(timeout: 5))
+    back.click()
+    XCTAssert(stop.waitForExistence(timeout: 5))
+    stop.click()
+    XCTAssert(app.buttons["Start"].waitForExistence(timeout: 5))
+    XCTAssertFalse(indicator.exists)
 
     // With nothing to record, the key says so instead.
+    let picker = app.popUpButtons["Audio input"]
     picker.click()
     picker.menuItems["None"].click()
+    startMonitoring(app)
     app.typeKey("r", modifierFlags: [])
     XCTAssert(app.staticTexts["Nothing to record"].waitForExistence(timeout: 5))
     XCTAssertFalse(indicator.exists)
@@ -432,7 +460,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
   @MainActor func testSavingScreenshotWithKey() {
     let app = launch(["CAPTIV_VIDEO_INPUTS": "Capture Card"])
 
-    XCTAssert(app.popUpButtons["Video input"].waitForExistence(timeout: 5))
+    startMonitoring(app)
     let confirmation = app.staticTexts["Screenshot saved"]
     XCTAssertFalse(confirmation.exists)
 

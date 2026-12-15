@@ -2,7 +2,7 @@ import AppKit
 
 /// Makes the view that shows the playing video input.
 public protocol VideoPreview {
-  /// A new view showing the playing video input, or nothing while none plays.
+  /// A view showing the playing video input, or nothing while none plays, which may be the same one each time.
   func makeView() -> NSView
 }
 

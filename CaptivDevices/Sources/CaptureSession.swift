@@ -12,6 +12,8 @@ import CoreImage
 /// Recording receives the same frames and samples through data outputs that stay in both sessions and keep delivering
 /// even while not recording, since enabling one on a running session reconfigures it and blanks the preview.
 /// Every change to the sessions runs on one serial queue, since starting a session blocks until it's running.
+/// The preview is made once, along with the sessions, since making one adds to a session, which mustn't happen while
+/// the queue starts it.
 public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder, ScreenshotSaver,
   VideoPreview, AudioLevelSource, @unchecked Sendable
 {
@@ -23,8 +25,10 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
   private var videoInput: AVCaptureDeviceInput?
   private let recorder = MovieRecorder()
   private let imageContext = CIContext()
+  @MainActor private let previewView: PreviewLayerView
 
-  public init() {
+  @MainActor public init() {
+    previewView = PreviewLayerView(session: videoSession, gravity: .resizeAspect)
     audioPreview.volume = 1
     if audioSession.canAddOutput(audioPreview) {
       audioSession.addOutput(audioPreview)
@@ -53,7 +57,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
   }
 
   @MainActor public func makeView() -> NSView {
-    PreviewLayerView(session: videoSession, gravity: .resizeAspect)
+    previewView
   }
 
   public func startRecording(named name: String, quality: Double) {
