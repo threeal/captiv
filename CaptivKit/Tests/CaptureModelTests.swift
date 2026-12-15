@@ -692,6 +692,7 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
         videoInput: .input(card),
         cameraInput: .noInput,
         cameraPlacement: .standard,
+        mirrorsCamera: true,
         microphoneInput: .noInput,
         audioModes: ["mic": AudioModeSetting(mono)],
         videoModes: ["card": VideoModeSetting(fast)],
@@ -1357,4 +1358,31 @@ private func makeModelWithMicrophoneModes(
   model.refresh()
   #expect(model.selectedMicrophoneModeID == "stereo")
   #expect(playerPlayback.shown == [Shown(camera: nil, microphone: "mic", microphoneMode: "stereo")])
+}
+
+@Test func cameraPreviewStartsMirrored() {
+  let playerPlayback = RecordingPlayerPlayback()
+  let model = makeModel(playerPlayback: playerPlayback)
+  #expect(model.mirrorsCamera)
+  #expect(playerPlayback.mirrored == [true])
+}
+
+@Test func mirroringCameraPreviewSavesIt() {
+  let playerPlayback = RecordingPlayerPlayback()
+  let settings = MemorySettingsStore()
+  let model = makeModel(playerPlayback: playerPlayback, settings: settings)
+  model.mirrorCamera(false)
+  #expect(!model.mirrorsCamera)
+  #expect(playerPlayback.mirrored == [true, false])
+  #expect(settings.saved.mirrorsCamera == false)
+}
+
+@Test func cameraPreviewMirroringIsRestored() {
+  let playerPlayback = RecordingPlayerPlayback()
+  let model = makeModel(
+    playerPlayback: playerPlayback,
+    settings: MemorySettingsStore(CaptureSettings(mirrorsCamera: false))
+  )
+  #expect(!model.mirrorsCamera)
+  #expect(playerPlayback.mirrored == [false])
 }

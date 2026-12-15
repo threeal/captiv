@@ -65,6 +65,9 @@ public final class CaptureModel {
   /// Where the camera preview sits on the picture.
   public private(set) var cameraPlacement = CameraPlacement.standard
 
+  /// Whether the camera preview is flipped horizontally like a mirror, leaving the recording as the camera sees it.
+  public private(set) var mirrorsCamera = true
+
   /// How much detail recordings keep, from 0 for the smallest files to 100 for the most detail.
   public private(set) var recordingQuality = 95
 
@@ -327,6 +330,8 @@ public final class CaptureModel {
     settings = settingsStore.load()
     recordingQuality = settings.recordingQuality.map { min(max($0, 0), 100) } ?? 95
     cameraPlacement = settings.cameraPlacement ?? .standard
+    mirrorsCamera = settings.mirrorsCamera ?? true
+    playerPlayback.mirrorPreview(mirrorsCamera)
     audio.onChange = { [weak self] in
       self?.updateAudioModes()
       self?.updatePlayback()
@@ -464,6 +469,13 @@ public final class CaptureModel {
   /// Places the camera preview on the picture.
   public func placeCamera(_ placement: CameraPlacement) {
     cameraPlacement = placement
+    saveSettings()
+  }
+
+  /// Flips the camera preview horizontally like a mirror, or shows it as the camera sees it.
+  public func mirrorCamera(_ mirrors: Bool) {
+    mirrorsCamera = mirrors
+    playerPlayback.mirrorPreview(mirrors)
     saveSettings()
   }
 
@@ -756,6 +768,7 @@ public final class CaptureModel {
     settings.cameraInput = camera.setting
     settings.microphoneInput = microphone.setting
     settings.cameraPlacement = cameraPlacement
+    settings.mirrorsCamera = mirrorsCamera
     settings.recordingQuality = recordingQuality
     settingsStore.save(settings)
   }

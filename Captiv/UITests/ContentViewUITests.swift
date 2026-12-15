@@ -166,6 +166,11 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertEqual(resolution.value as? String, "1280×720")
     XCTAssertEqual(frameRate.value as? String, "60 fps")
 
+    let mirror = app.descendants(matching: .any)["Mirror camera"].firstMatch
+    XCTAssertEqual(mirror.value as? Int, 1)
+    mirror.click()
+    XCTAssertEqual(mirror.value as? Int, 0)
+
     picker.click()
     app.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")

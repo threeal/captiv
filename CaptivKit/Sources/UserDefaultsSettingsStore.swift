@@ -74,7 +74,9 @@ private struct Version1: Codable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case version, audioInput, videoInput, cameraInput, cameraPlacement, microphoneInput, audioModes
+    case version, audioInput, videoInput, cameraInput, cameraPlacement, mirrorsCamera,
+      microphoneInput
+    case audioModes
     case videoModes, cameraModes, microphoneModes, recordingQuality
   }
 
@@ -82,6 +84,7 @@ private struct Version1: Codable {
   var videoInput: Input?
   var cameraInput: Input?
   var cameraPlacement: CameraPlacement?
+  var mirrorsCamera: Bool?
   var microphoneInput: Input?
   var audioModes: [String: AudioMode]?
   var videoModes: [String: VideoMode]?
@@ -97,6 +100,7 @@ private struct Version1: Codable {
     cameraPlacement = settings.cameraPlacement.map {
       CameraPlacement(x: $0.x, y: $0.y, width: $0.width)
     }
+    mirrorsCamera = settings.mirrorsCamera
     audioModes = settings.audioModes.mapValues(Self.mode)
     videoModes = settings.videoModes.mapValues(Self.mode)
     cameraModes = settings.cameraModes.mapValues(Self.mode)
@@ -113,6 +117,7 @@ private struct Version1: Codable {
     microphoneInput = try? container.decodeIfPresent(Input.self, forKey: .microphoneInput)
     cameraPlacement = try? container.decodeIfPresent(
       CameraPlacement.self, forKey: .cameraPlacement)
+    mirrorsCamera = try? container.decodeIfPresent(Bool.self, forKey: .mirrorsCamera)
     audioModes = try? container.decodeIfPresent([String: AudioMode].self, forKey: .audioModes)
     videoModes = try? container.decodeIfPresent([String: VideoMode].self, forKey: .videoModes)
     cameraModes = try? container.decodeIfPresent([String: VideoMode].self, forKey: .cameraModes)
@@ -129,6 +134,7 @@ private struct Version1: Codable {
     try container.encodeIfPresent(cameraInput, forKey: .cameraInput)
     try container.encodeIfPresent(microphoneInput, forKey: .microphoneInput)
     try container.encodeIfPresent(cameraPlacement, forKey: .cameraPlacement)
+    try container.encodeIfPresent(mirrorsCamera, forKey: .mirrorsCamera)
     try container.encodeIfPresent(audioModes, forKey: .audioModes)
     try container.encodeIfPresent(videoModes, forKey: .videoModes)
     try container.encodeIfPresent(cameraModes, forKey: .cameraModes)
@@ -144,6 +150,7 @@ private struct Version1: Codable {
       cameraPlacement: cameraPlacement.map {
         CaptivKit.CameraPlacement(x: $0.x, y: $0.y, width: $0.width)
       },
+      mirrorsCamera: mirrorsCamera,
       microphoneInput: microphoneInput.map(Self.setting),
       audioModes: (audioModes ?? [:]).mapValues(Self.setting),
       videoModes: (videoModes ?? [:]).mapValues(Self.setting),
