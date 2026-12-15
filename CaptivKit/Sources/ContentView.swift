@@ -43,6 +43,32 @@ public struct ContentView: View {
       if model.isShowingCamera {
         cameraPreview
       }
+      // The levels keep clear of the window's buttons at the top leading corner.
+      TopBarLayout {
+        VStack(spacing: TopBarLayout.spacing) {
+          if let start = model.recordingStart {
+            RecordingIndicator(model: model, start: start)
+          }
+          if model.savedScreenshots > 0 {
+            ScreenshotConfirmation()
+              .id(model.savedScreenshots)
+          }
+        }
+        HStack(spacing: TopBarLayout.spacing) {
+          if model.isPlayingAudio {
+            AudioLevelBadge(
+              systemImage: "speaker.wave.2.fill", levels: model.levels, label: "Audio level",
+              sample: model.sampleLevel)
+          }
+          if model.isCapturingMicrophone {
+            AudioLevelBadge(
+              systemImage: "mic.fill", levels: model.microphoneLevels, label: "Microphone level",
+              sample: model.sampleMicrophoneLevel)
+          }
+        }
+      }
+      .frame(maxHeight: .infinity, alignment: .top)
+      .padding([.top, .horizontal], 16)
       if panel.isVisible {
         SettingsPanel(model: model)
           .frame(maxWidth: 520, maxHeight: 560)
@@ -50,17 +76,6 @@ public struct ContentView: View {
           .padding(.vertical, 56)
           .transition(.opacity)
       }
-      VStack(spacing: 8) {
-        if let start = model.recordingStart {
-          RecordingIndicator(model: model, start: start)
-        }
-        if model.savedScreenshots > 0 {
-          ScreenshotConfirmation()
-            .id(model.savedScreenshots)
-        }
-      }
-      .frame(maxHeight: .infinity, alignment: .top)
-      .padding(.top, 16)
     }
     .animation(.easeInOut(duration: 0.25), value: panel.isVisible)
     .background {

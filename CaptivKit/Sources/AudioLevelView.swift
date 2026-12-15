@@ -26,3 +26,20 @@ struct AudioLevelView: View {
     }
   }
 }
+
+/// An ``AudioLevelView`` in a small dark badge over the picture, after an icon telling whose level it is.
+struct AudioLevelBadge: View {
+  let systemImage: String
+  let levels: [Double]
+  let label: String
+  let sample: () -> Void
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: systemImage)
+        .frame(width: 16)
+      AudioLevelView(levels: levels, label: label, sample: sample)
+    }
+    .overlayBadge()
+  }
+}

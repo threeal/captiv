@@ -89,6 +89,13 @@ nonisolated final class ContentViewUITests: XCTestCase {
     picker.click()
     app.menuItems["None"].click()
     XCTAssertFalse(app.otherElements["Microphone level"].exists)
+
+    picker.click()
+    app.menuItems["MacBook Air Microphone"].click()
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssert(picker.waitForNonExistence(timeout: 5))
+    XCTAssert(app.otherElements["Microphone level"].exists)
+    XCTAssert(app.otherElements["Audio level"].exists)
   }
 
   @MainActor func testSelectingVideoInputAndMode() {
