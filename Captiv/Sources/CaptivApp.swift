@@ -37,16 +37,18 @@ private func makeCaptureModel() -> CaptureModel {
       audioInputs: StaticCaptureInputs(list: audioList ?? ""),
       videoInputs: StaticCaptureInputs(list: videoList ?? ""),
       cameraInputs: StaticCaptureInputs(list: videoList ?? ""),
+      microphoneInputs: StaticCaptureInputs(list: audioList ?? ""),
       audioModes: SampleAudioModes(),
       videoModes: SampleVideoModes(),
       playback: SilentCapturePlayback(),
-      cameraPlayback: BlankCameraPlayback(),
+      playerPlayback: BlankPlayerPlayback(),
       recorder: InertRecorder(),
-      cameraRecorder: InertRecorder(),
+      playerRecorder: InertRecorder(),
       screenshots: InertScreenshotSaver(),
       preview: BlankVideoPreview(),
       cameraPreview: BlankVideoPreview(),
       levels: FixedAudioLevel(decibels: -12),
+      microphoneLevels: FixedAudioLevel(decibels: -24),
       sleepBlocker: InertSleepBlocker(),
       microphoneAccess: FixedCaptureAccess(
         allowed: environment["CAPTIV_MICROPHONE_ACCESS"] != "denied"),
@@ -55,21 +57,23 @@ private func makeCaptureModel() -> CaptureModel {
     )
   }
   let session = CaptureSession()
-  let cameraSession = CameraSession()
+  let playerSession = PlayerSession()
   return CaptureModel(
     audioInputs: CaptureInputDiscovery.audio,
     videoInputs: CaptureInputDiscovery.video,
     cameraInputs: CaptureInputDiscovery.video,
+    microphoneInputs: CaptureInputDiscovery.audio,
     audioModes: AudioModeDiscovery(),
     videoModes: VideoModeDiscovery(),
     playback: session,
-    cameraPlayback: cameraSession,
+    playerPlayback: playerSession,
     recorder: session,
-    cameraRecorder: cameraSession,
+    playerRecorder: playerSession,
     screenshots: session,
     preview: session,
-    cameraPreview: cameraSession,
+    cameraPreview: playerSession,
     levels: session,
+    microphoneLevels: playerSession,
     sleepBlocker: ActivitySleepBlocker(),
     microphoneAccess: SystemCaptureAccess.microphone,
     cameraAccess: SystemCaptureAccess.camera,

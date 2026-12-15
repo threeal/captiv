@@ -31,8 +31,10 @@ import Testing
   )
 }
 
-@Test func blankCameraPlaybackAcceptsAnyCamera() {
-  BlankCameraPlayback().play(cameraInputID: "FaceTime HD Camera", modeID: "1080p60")
+@Test func blankPlayerPlaybackAcceptsAnyCameraAndMicrophone() {
+  BlankPlayerPlayback().play(
+    cameraInputID: "FaceTime HD Camera", modeID: "1080p60",
+    microphoneInputID: "MacBook Air Microphone")
 }
 
 @Test func blankVideoPreviewMakesAnEmptyView() {

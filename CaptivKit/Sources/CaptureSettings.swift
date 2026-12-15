@@ -66,6 +66,9 @@ public struct CaptureSettings: Equatable {
   /// Where the camera preview sits on the picture.
   public var cameraPlacement: CameraPlacement?
 
+  /// The player's microphone, recorded along with the camera.
+  public var microphoneInput: InputSetting?
+
   /// The audio mode last chosen for each audio input, by the input's ID.
   public var audioModes: [String: AudioModeSetting]
 
@@ -83,6 +86,7 @@ public struct CaptureSettings: Equatable {
     videoInput: InputSetting? = nil,
     cameraInput: InputSetting? = nil,
     cameraPlacement: CameraPlacement? = nil,
+    microphoneInput: InputSetting? = nil,
     audioModes: [String: AudioModeSetting] = [:],
     videoModes: [String: VideoModeSetting] = [:],
     cameraModes: [String: VideoModeSetting] = [:],
@@ -92,6 +96,7 @@ public struct CaptureSettings: Equatable {
     self.videoInput = videoInput
     self.cameraInput = cameraInput
     self.cameraPlacement = cameraPlacement
+    self.microphoneInput = microphoneInput
     self.audioModes = audioModes
     self.videoModes = videoModes
     self.cameraModes = cameraModes
