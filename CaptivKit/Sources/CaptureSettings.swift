@@ -79,6 +79,10 @@ public struct CaptureSettings: Equatable {
   /// same device.
   public var cameraModes: [String: VideoModeSetting]
 
+  /// The audio mode last chosen for each microphone, by the microphone's ID, kept apart from the audio inputs' even for
+  /// the same device.
+  public var microphoneModes: [String: AudioModeSetting]
+
   public var recordingQuality: Int?
 
   public init(
@@ -90,6 +94,7 @@ public struct CaptureSettings: Equatable {
     audioModes: [String: AudioModeSetting] = [:],
     videoModes: [String: VideoModeSetting] = [:],
     cameraModes: [String: VideoModeSetting] = [:],
+    microphoneModes: [String: AudioModeSetting] = [:],
     recordingQuality: Int? = nil
   ) {
     self.audioInput = audioInput
@@ -100,6 +105,7 @@ public struct CaptureSettings: Equatable {
     self.audioModes = audioModes
     self.videoModes = videoModes
     self.cameraModes = cameraModes
+    self.microphoneModes = microphoneModes
     self.recordingQuality = recordingQuality
   }
 }

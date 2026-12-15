@@ -37,7 +37,10 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
     recorder.audioOutput.connections.first?.audioChannels.map(\.averagePowerLevel).max()
   }
 
-  public func play(cameraInputID: String?, modeID: String?, microphoneInputID: String?) {
+  public func play(
+    cameraInputID: String?, cameraModeID: String?, microphoneInputID: String?,
+    microphoneModeID: String?
+  ) {
     queue.async {
       self.session.beginConfiguration()
       self.input = self.session.replaceInput(self.input, withDeviceID: cameraInputID)
@@ -46,8 +49,11 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
       self.session.commitConfiguration()
 
       // Applied after committing, so the session's own format choice for a newly added input doesn't replace it.
-      if let device = self.input?.device, let modeID {
-        VideoModeDiscovery.apply(modeID: modeID, to: device)
+      if let device = self.input?.device, let cameraModeID {
+        VideoModeDiscovery.apply(modeID: cameraModeID, to: device)
+      }
+      if let device = self.microphoneInput?.device, let microphoneModeID {
+        AudioModeDiscovery.apply(modeID: microphoneModeID, to: device)
       }
 
       self.session.run(while: self.input != nil || self.microphoneInput != nil)

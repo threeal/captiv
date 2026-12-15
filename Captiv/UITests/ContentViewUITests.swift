@@ -98,6 +98,38 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(app.otherElements["Audio level"].exists)
   }
 
+  @MainActor func testSelectingMicrophoneMode() {
+    let app = launch([
+      "CAPTIV_AUDIO_INPUTS": "Capture Card,MacBook Air Microphone"
+    ])
+
+    let picker = app.popUpButtons["Microphone input"]
+    XCTAssert(picker.waitForExistence(timeout: 5))
+    let sampleRate = app.popUpButtons["Microphone sample rate"]
+    XCTAssertFalse(sampleRate.exists)
+
+    picker.click()
+    app.menuItems["MacBook Air Microphone"].click()
+    let channels = app.popUpButtons["Microphone channels"]
+    let bitDepth = app.popUpButtons["Microphone bit depth"]
+    XCTAssertEqual(sampleRate.value as? String, "48 kHz")
+    XCTAssertEqual(channels.value as? String, "Stereo")
+    XCTAssertEqual(bitDepth.value as? String, "16-bit")
+
+    bitDepth.click()
+    app.menuItems["24-bit"].click()
+    XCTAssertEqual(bitDepth.value as? String, "24-bit")
+
+    channels.click()
+    app.menuItems["Mono"].click()
+    XCTAssertEqual(channels.value as? String, "Mono")
+
+    sampleRate.click()
+    app.menuItems["44.1 kHz"].click()
+    XCTAssertEqual(sampleRate.value as? String, "44.1 kHz")
+    XCTAssertEqual(app.popUpButtons["Sample rate"].value as? String, "48 kHz")
+  }
+
   @MainActor func testSelectingVideoInputAndMode() {
     let app = launch([
       "CAPTIV_VIDEO_INPUTS": "Capture Card,FaceTime HD Camera"

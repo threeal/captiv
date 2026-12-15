@@ -33,6 +33,21 @@ struct SettingsPanel: View {
       if model.canRecordMicrophone {
         Section("Microphone") {
           InputPicker(title: "Microphone input", selection: model.microphone)
+          if let mode = model.selectedMicrophoneMode {
+            // Stays showing the remembered mode while the microphone is disconnected, to be captured again once it
+            // reconnects.
+            AudioModePickers(
+              identifierPrefix: "Microphone",
+              mode: mode,
+              sampleRates: model.microphoneSampleRates,
+              channelCounts: model.microphoneChannelCounts,
+              bitDepths: model.microphoneBitDepths,
+              selectSampleRate: model.selectMicrophoneSampleRate,
+              selectChannelCount: model.selectMicrophoneChannelCount,
+              selectBitDepth: model.selectMicrophoneBitDepth
+            )
+            .disabled(model.microphone.missingInput != nil)
+          }
         }
       }
       if model.canPlayAudio || model.canPlayVideo || model.canShowCamera
@@ -107,10 +122,18 @@ struct SettingsPanel: View {
     } else if model.canPlayAudio {
       Section("Audio") {
         InputPicker(title: "Audio input", selection: model.audio)
-        if model.selectedAudioMode != nil {
+        if let mode = model.selectedAudioMode {
           // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
-          AudioModePickers(model: model)
-            .disabled(model.audio.missingInput != nil)
+          AudioModePickers(
+            mode: mode,
+            sampleRates: model.audioSampleRates,
+            channelCounts: model.audioChannelCounts,
+            bitDepths: model.audioBitDepths,
+            selectSampleRate: model.selectAudioSampleRate,
+            selectChannelCount: model.selectAudioChannelCount,
+            selectBitDepth: model.selectAudioBitDepth
+          )
+          .disabled(model.audio.missingInput != nil)
         }
       }
     }
@@ -199,40 +222,40 @@ private struct VideoModePickers: View {
 /// Pickers of the selected audio mode's sample rate, then number of channels, then bit depth, each listing only what
 /// the choices before it offer.
 private struct AudioModePickers: View {
-  let model: CaptureModel
+  /// Comes before each picker's accessibility identifier, telling apart pickers of different sources, if given.
+  var identifierPrefix: String?
+
+  let mode: AudioMode
+  let sampleRates: [Double]
+  let channelCounts: [Int]
+  let bitDepths: [Int]
+  let selectSampleRate: @MainActor (Double) -> Void
+  let selectChannelCount: @MainActor (Int) -> Void
+  let selectBitDepth: @MainActor (Int) -> Void
 
   var body: some View {
-    Picker(
-      "Sample rate",
-      selection: Binding(
-        get: { model.selectedAudioMode?.sampleRate }, set: { $0.map(model.selectAudioSampleRate) })
-    ) {
-      ForEach(model.audioSampleRates, id: \.self) { sampleRate in
-        Text(AudioMode.sampleRateName(sampleRate)).tag(Optional(sampleRate))
+    Picker("Sample rate", selection: Binding(get: { mode.sampleRate }, set: selectSampleRate)) {
+      ForEach(sampleRates, id: \.self) { sampleRate in
+        Text(AudioMode.sampleRateName(sampleRate)).tag(sampleRate)
       }
     }
-    .accessibilityIdentifier("Sample rate")
-    Picker(
-      "Channels",
-      selection: Binding(
-        get: { model.selectedAudioMode?.channelCount },
-        set: { $0.map(model.selectAudioChannelCount) })
-    ) {
-      ForEach(model.audioChannelCounts, id: \.self) { channelCount in
-        Text(AudioMode.channelCountName(channelCount)).tag(Optional(channelCount))
+    .accessibilityIdentifier(identifier("Sample rate"))
+    Picker("Channels", selection: Binding(get: { mode.channelCount }, set: selectChannelCount)) {
+      ForEach(channelCounts, id: \.self) { channelCount in
+        Text(AudioMode.channelCountName(channelCount)).tag(channelCount)
       }
     }
-    .accessibilityIdentifier("Channels")
-    Picker(
-      "Bit depth",
-      selection: Binding(
-        get: { model.selectedAudioMode?.bitDepth }, set: { $0.map(model.selectAudioBitDepth) })
-    ) {
-      ForEach(model.audioBitDepths, id: \.self) { bitDepth in
-        Text(AudioMode.bitDepthName(bitDepth)).tag(Optional(bitDepth))
+    .accessibilityIdentifier(identifier("Channels"))
+    Picker("Bit depth", selection: Binding(get: { mode.bitDepth }, set: selectBitDepth)) {
+      ForEach(bitDepths, id: \.self) { bitDepth in
+        Text(AudioMode.bitDepthName(bitDepth)).tag(bitDepth)
       }
     }
-    .accessibilityIdentifier("Bit depth")
+    .accessibilityIdentifier(identifier("Bit depth"))
+  }
+
+  private func identifier(_ name: String) -> String {
+    identifierPrefix.map { "\($0) \(name.lowercased())" } ?? name
   }
 }
 

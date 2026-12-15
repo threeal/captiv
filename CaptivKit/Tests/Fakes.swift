@@ -72,13 +72,20 @@ struct Shown: Equatable {
   var camera: String?
   var mode: String? = nil
   var microphone: String? = nil
+  var microphoneMode: String? = nil
 }
 
 final class RecordingPlayerPlayback: PlayerPlayback {
   private(set) var shown: [Shown] = []
 
-  func play(cameraInputID: String?, modeID: String?, microphoneInputID: String?) {
-    shown.append(Shown(camera: cameraInputID, mode: modeID, microphone: microphoneInputID))
+  func play(
+    cameraInputID: String?, cameraModeID: String?, microphoneInputID: String?,
+    microphoneModeID: String?
+  ) {
+    shown.append(
+      Shown(
+        camera: cameraInputID, mode: cameraModeID, microphone: microphoneInputID,
+        microphoneMode: microphoneModeID))
   }
 }
 
