@@ -103,6 +103,17 @@ public final class CaptureModel {
     return Double(mode.width) / Double(mode.height)
   }
 
+  /// Whether the console's audio is playing, needing microphone access and the selected audio input connected.
+  public var isPlayingAudio: Bool {
+    hasMicrophoneAccess == true && audio.availableID != nil
+  }
+
+  /// Whether the player's microphone is being captured, needing microphone access and the selected microphone
+  /// connected.
+  public var isCapturingMicrophone: Bool {
+    hasMicrophoneAccess == true && microphone.availableID != nil
+  }
+
   /// Whether a camera is showing, needing camera access and the selected camera connected.
   public var isShowingCamera: Bool {
     hasCameraAccess == true && camera.availableID != nil

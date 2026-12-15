@@ -10,9 +10,7 @@ struct ScreenshotConfirmation: View {
     Group {
       if isShown {
         Text("Screenshot saved")
-          .padding(.horizontal, 12)
-          .padding(.vertical, 6)
-          .background(.black.opacity(0.6), in: .capsule)
+          .overlayBadge()
           .transition(.opacity)
       }
     }

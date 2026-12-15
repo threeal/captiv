@@ -18,9 +18,7 @@ struct RecordingIndicator: View {
       Text(model.recordedBytes.formatted(.byteCount(style: .file)))
     }
     .monospacedDigit()
-    .padding(.horizontal, 12)
-    .padding(.vertical, 6)
-    .background(.black.opacity(0.6), in: .capsule)
+    .overlayBadge()
     .accessibilityElement(children: .combine)
     .accessibilityLabel("Recording")
     .accessibilityIdentifier("Recording indicator")

@@ -63,13 +63,6 @@ struct SettingsPanel: View {
       }
       if model.canRecordMicrophone {
         InputPicker(title: "Microphone", selection: model.microphone)
-        if model.microphone.availableID != nil {
-          LabeledContent("Level") {
-            AudioLevelView(
-              levels: model.microphoneLevels, label: "Microphone level",
-              sample: model.sampleMicrophoneLevel)
-          }
-        }
       }
     }
   }
@@ -117,11 +110,6 @@ struct SettingsPanel: View {
           // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
           AudioModePickers(model: model)
             .disabled(model.audio.missingInput != nil)
-        }
-        if model.audio.availableID != nil {
-          LabeledContent("Level") {
-            AudioLevelView(levels: model.levels, label: "Audio level", sample: model.sampleLevel)
-          }
         }
       }
     }

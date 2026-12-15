@@ -1232,3 +1232,33 @@ private func makeModelWithCameraModes(
   #expect(playerRecorder.calls == ["start"])
   #expect(playerPlayback.shown.last == Shown(camera: nil, microphone: "mic"))
 }
+
+@Test func audioIsPlayingOnlyWithMicrophoneAccessAndAnInput() async {
+  let model = makeModel()
+  #expect(!model.isPlayingAudio)
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.isPlayingAudio)
+  model.audio.select(nil)
+  #expect(!model.isPlayingAudio)
+  let denied = makeModel(microphoneAccess: FakeCaptureAccess(allowed: false))
+  await denied.checkAccess()
+  denied.refresh()
+  #expect(!denied.isPlayingAudio)
+}
+
+@Test func microphoneIsCapturedOnlyWithMicrophoneAccessOnceChosen() async {
+  let model = makeModel()
+  await model.checkAccess()
+  model.refresh()
+  #expect(!model.isCapturingMicrophone)
+  model.microphone.select("mic")
+  #expect(model.isCapturingMicrophone)
+  let denied = makeModel(
+    microphoneAccess: FakeCaptureAccess(allowed: false),
+    settings: MemorySettingsStore(CaptureSettings(microphoneInput: .input(microphone)))
+  )
+  await denied.checkAccess()
+  denied.refresh()
+  #expect(!denied.isCapturingMicrophone)
+}
