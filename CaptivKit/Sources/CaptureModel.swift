@@ -26,6 +26,7 @@ public final class CaptureModel {
     var cameraID: String?
     var cameraModeID: String?
     var microphoneID: String?
+    var microphoneModeID: String?
   }
 
   /// How many recent levels ``levels`` keeps.
@@ -159,23 +160,43 @@ public final class CaptureModel {
 
   /// The sample rates the selected audio input provides, highest first.
   public var audioSampleRates: [Double] {
-    Set(audioModes.map(\.sampleRate)).sorted(by: >)
+    audioModes.sampleRates
   }
 
   /// The numbers of channels the selected audio mode's sample rate comes with, most first.
   public var audioChannelCounts: [Int] {
-    guard let mode = selectedAudioMode else { return [] }
-    return Set(audioModes.filter { $0.sampleRate == mode.sampleRate }.map(\.channelCount))
-      .sorted(by: >)
+    selectedAudioMode.map(audioModes.channelCounts) ?? []
   }
 
   /// The bit depths the selected audio mode's sample rate and number of channels come in, deepest first.
   public var audioBitDepths: [Int] {
-    guard let mode = selectedAudioMode else { return [] }
-    return Set(
-      audioModes.filter { $0.sampleRate == mode.sampleRate && $0.channelCount == mode.channelCount }
-        .map(\.bitDepth)
-    ).sorted(by: >)
+    selectedAudioMode.map(audioModes.bitDepths) ?? []
+  }
+
+  /// The modes the selected microphone provides, or none while no microphone is selected.
+  public private(set) var microphoneModes: [AudioMode] = []
+
+  /// The ID of the mode the selected microphone is captured in.
+  public private(set) var selectedMicrophoneModeID: String?
+
+  /// The mode the selected microphone is captured in, if it's one of its listed modes.
+  public var selectedMicrophoneMode: AudioMode? {
+    microphoneModes.first { $0.id == selectedMicrophoneModeID }
+  }
+
+  /// The sample rates the selected microphone provides, highest first.
+  public var microphoneSampleRates: [Double] {
+    microphoneModes.sampleRates
+  }
+
+  /// The numbers of channels the selected microphone mode's sample rate comes with, most first.
+  public var microphoneChannelCounts: [Int] {
+    selectedMicrophoneMode.map(microphoneModes.channelCounts) ?? []
+  }
+
+  /// The bit depths the selected microphone mode's sample rate and number of channels come in, deepest first.
+  public var microphoneBitDepths: [Int] {
+    selectedMicrophoneMode.map(microphoneModes.bitDepths) ?? []
   }
 
   /// The video encodings the selected video input provides, in the order it lists them.
@@ -224,6 +245,9 @@ public final class CaptureModel {
 
   /// The camera ``cameraModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var cameraModesInputID: String?
+
+  /// The microphone ``microphoneModes`` were listed for, so they're only listed again when another one is selected.
+  @ObservationIgnored private var microphoneModesInputID: String?
 
   /// Whether the inputs' file is being recorded.
   @ObservationIgnored private var isRecordingInputs = false
@@ -314,6 +338,7 @@ public final class CaptureModel {
       self?.saveSettings()
     }
     microphone.onChange = { [weak self] in
+      self?.updateMicrophoneModes()
       self?.updatePlayerInputs()
       self?.saveSettings()
     }
@@ -346,6 +371,7 @@ public final class CaptureModel {
     updateAudioModes()
     updateVideoModes()
     updateCameraModes()
+    updateMicrophoneModes()
     updatePlayback()
     updatePlayerInputs()
   }
@@ -439,6 +465,44 @@ public final class CaptureModel {
   public func placeCamera(_ placement: CameraPlacement) {
     cameraPlacement = placement
     saveSettings()
+  }
+
+  /// Captures the selected microphone in the mode with the given ID.
+  public func selectMicrophoneMode(_ modeID: String?) {
+    selectedMicrophoneModeID = modeID
+    if let inputID = microphone.selectedID, let mode = selectedMicrophoneMode {
+      settings.microphoneModes[inputID] = AudioModeSetting(mode)
+    }
+    updatePlayerInputs()
+    saveSettings()
+  }
+
+  /// Captures the selected microphone at the given sample rate, keeping the channels and bit depth as near as it
+  /// offers.
+  public func selectMicrophoneSampleRate(_ sampleRate: Double) {
+    guard let mode = selectedMicrophoneMode else { return }
+    selectMicrophoneMode(
+      microphoneModes.closest(
+        sampleRate: sampleRate, channelCount: mode.channelCount, bitDepth: mode.bitDepth)?.id
+    )
+  }
+
+  /// Captures the selected microphone with the given number of channels, keeping the bit depth as near as it offers.
+  public func selectMicrophoneChannelCount(_ channelCount: Int) {
+    guard let mode = selectedMicrophoneMode else { return }
+    selectMicrophoneMode(
+      microphoneModes.closest(
+        sampleRate: mode.sampleRate, channelCount: channelCount, bitDepth: mode.bitDepth)?.id
+    )
+  }
+
+  /// Captures the selected microphone at the given bit depth.
+  public func selectMicrophoneBitDepth(_ bitDepth: Int) {
+    guard let mode = selectedMicrophoneMode else { return }
+    selectMicrophoneMode(
+      microphoneModes.closest(
+        sampleRate: mode.sampleRate, channelCount: mode.channelCount, bitDepth: bitDepth)?.id
+    )
   }
 
   /// Shows the selected camera in the mode with the given ID.
@@ -597,13 +661,15 @@ public final class CaptureModel {
     next.cameraID = hasCameraAccess == true ? camera.availableID : nil
     next.cameraModeID = next.cameraID != nil ? selectedCameraModeID : nil
     next.microphoneID = hasMicrophoneAccess == true ? microphone.availableID : nil
+    next.microphoneModeID = next.microphoneID != nil ? selectedMicrophoneModeID : nil
     guard next != player else { return }
     if next.cameraID == nil && next.microphoneID == nil {
       stopRecordingPlayer()
     }
     player = next
     playerPlayback.play(
-      cameraInputID: next.cameraID, modeID: next.cameraModeID, microphoneInputID: next.microphoneID)
+      cameraInputID: next.cameraID, cameraModeID: next.cameraModeID,
+      microphoneInputID: next.microphoneID, microphoneModeID: next.microphoneModeID)
   }
 
   /// Lists the selected camera's modes and selects the one closest to the mode last chosen for it, or the one it's in
@@ -622,6 +688,25 @@ public final class CaptureModel {
     } else {
       cameraModes = []
       selectedCameraModeID = nil
+    }
+  }
+
+  /// Lists the selected microphone's modes and selects the one closest to the mode last chosen for it, or the one it's
+  /// in now when none was chosen or none is close.
+  ///
+  /// The modes are listed again only when another microphone is selected, or when none were listed for it yet, such as
+  /// while it was disconnected.
+  private func updateMicrophoneModes() {
+    guard microphone.selectedID != microphoneModesInputID || microphoneModes.isEmpty else { return }
+    microphoneModesInputID = microphone.selectedID
+    if let inputID = microphone.selectedID {
+      microphoneModes = audioModeProvider.modes(ofInputID: inputID)
+      selectedMicrophoneModeID =
+        settings.microphoneModes[inputID]?.closest(in: microphoneModes)?.id
+        ?? audioModeProvider.activeModeID(ofInputID: inputID)
+    } else {
+      microphoneModes = []
+      selectedMicrophoneModeID = nil
     }
   }
 

@@ -33,6 +33,24 @@ public struct AudioMode: Equatable, Identifiable {
 }
 
 extension [AudioMode] {
+  /// The sample rates of the modes, highest first.
+  var sampleRates: [Double] {
+    Set(map(\.sampleRate)).sorted(by: >)
+  }
+
+  /// The numbers of channels the given mode's sample rate comes with, most first.
+  func channelCounts(matching mode: AudioMode) -> [Int] {
+    Set(filter { $0.sampleRate == mode.sampleRate }.map(\.channelCount)).sorted(by: >)
+  }
+
+  /// The bit depths the given mode's sample rate and number of channels come in, deepest first.
+  func bitDepths(matching mode: AudioMode) -> [Int] {
+    Set(
+      filter { $0.sampleRate == mode.sampleRate && $0.channelCount == mode.channelCount }
+        .map(\.bitDepth)
+    ).sorted(by: >)
+  }
+
   /// The mode at the given sample rate closest to the given number of channels and bit depth.
   ///
   /// It takes the number of channels nearest the given one, then the bit depth nearest the given one, each the higher

@@ -1262,3 +1262,99 @@ private func makeModelWithCameraModes(
   denied.refresh()
   #expect(!denied.isCapturingMicrophone)
 }
+
+/// A model whose microphone offers stereo and mono, starting in the given one, with the microphone selected.
+private func makeModelWithMicrophoneModes(
+  active: String = "mono",
+  playerPlayback: RecordingPlayerPlayback = RecordingPlayerPlayback(),
+  settings: MemorySettingsStore = MemorySettingsStore()
+) async -> CaptureModel {
+  let model = makeModel(
+    audioModes: FakeAudioModes(modes: ["mic": [stereo, mono]], active: ["mic": active]),
+    playerPlayback: playerPlayback,
+    settings: settings
+  )
+  await model.checkAccess()
+  model.refresh()
+  model.microphone.select("mic")
+  return model
+}
+
+@Test func selectingMicrophoneListsItsModesAndCapturesItsActiveOne() async {
+  let playerPlayback = RecordingPlayerPlayback()
+  let model = await makeModelWithMicrophoneModes(playerPlayback: playerPlayback)
+  #expect(model.microphoneModes == [stereo, mono])
+  #expect(model.selectedMicrophoneMode == mono)
+  #expect(playerPlayback.shown == [Shown(camera: nil, microphone: "mic", microphoneMode: "mono")])
+}
+
+@Test func selectingMicrophoneModeCapturesItAndSavesItApartFromAudioModes() async {
+  let playerPlayback = RecordingPlayerPlayback()
+  let settings = MemorySettingsStore()
+  let model = await makeModelWithMicrophoneModes(playerPlayback: playerPlayback, settings: settings)
+  model.selectMicrophoneMode("stereo")
+  #expect(
+    playerPlayback.shown.last == Shown(camera: nil, microphone: "mic", microphoneMode: "stereo"))
+  #expect(settings.saved.microphoneModes == ["mic": AudioModeSetting(stereo)])
+  #expect(settings.saved.audioModes.isEmpty)
+}
+
+@Test func microphoneModePartsListWhatTheChoicesBeforeThemOffer() async {
+  let model = await makeModelWithMicrophoneModes()
+  #expect(model.microphoneSampleRates == [48000, 44100])
+  #expect(model.microphoneChannelCounts == [1])
+  #expect(model.microphoneBitDepths == [32])
+}
+
+@Test func selectingMicrophoneModePartsKeepsTheOthersAsNearAsOffered() async {
+  let model = await makeModelWithMicrophoneModes()
+  model.selectMicrophoneSampleRate(48000)
+  #expect(model.selectedMicrophoneModeID == "stereo")
+  model.selectMicrophoneChannelCount(2)
+  #expect(model.selectedMicrophoneModeID == "stereo")
+  model.selectMicrophoneBitDepth(16)
+  #expect(model.selectedMicrophoneModeID == "stereo")
+}
+
+@Test func microphoneModePartsNeedASelectedMode() async {
+  let model = makeModel()
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.microphoneSampleRates.isEmpty)
+  #expect(model.microphoneChannelCounts.isEmpty)
+  #expect(model.microphoneBitDepths.isEmpty)
+  model.selectMicrophoneSampleRate(48000)
+  model.selectMicrophoneChannelCount(2)
+  model.selectMicrophoneBitDepth(16)
+  #expect(model.selectedMicrophoneModeID == nil)
+}
+
+@Test func selectingSameMicrophoneKeepsChosenModeAndNoneClearsModes() async {
+  let model = await makeModelWithMicrophoneModes()
+  model.selectMicrophoneMode("stereo")
+  model.microphone.select("mic")
+  #expect(model.selectedMicrophoneModeID == "stereo")
+  model.microphone.select(nil)
+  #expect(model.microphoneModes.isEmpty)
+  #expect(model.selectedMicrophoneModeID == nil)
+}
+
+@Test func refreshRestoresSavedMicrophoneModeOrItsClosest() async {
+  let playerPlayback = RecordingPlayerPlayback()
+  let model = makeModel(
+    audioModes: FakeAudioModes(modes: ["mic": [stereo, mono]], active: ["mic": "mono"]),
+    playerPlayback: playerPlayback,
+    settings: MemorySettingsStore(
+      CaptureSettings(
+        microphoneInput: .input(microphone),
+        microphoneModes: [
+          "mic": AudioModeSetting(sampleRate: 48000, channelCount: 1, bitDepth: 24)
+        ]
+      )
+    )
+  )
+  await model.checkAccess()
+  model.refresh()
+  #expect(model.selectedMicrophoneModeID == "stereo")
+  #expect(playerPlayback.shown == [Shown(camera: nil, microphone: "mic", microphoneMode: "stereo")])
+}
