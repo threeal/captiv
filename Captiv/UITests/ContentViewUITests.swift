@@ -371,6 +371,30 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(app.wait(for: .notRunning, timeout: 10))
   }
 
+  @MainActor func testQuittingOrClosingWhileRecordingAsksFirst() {
+    let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
+
+    XCTAssert(app.popUpButtons["Audio input"].waitForExistence(timeout: 5))
+    let indicator = app.descendants(matching: .any)["Recording indicator"].firstMatch
+    app.typeKey("r", modifierFlags: [])
+    XCTAssert(indicator.waitForExistence(timeout: 5))
+
+    // Quitting asks first, and keeping the recording goes on recording.
+    app.typeKey("q", modifierFlags: .command)
+    let keep = app.sheets.buttons["Keep Recording"]
+    XCTAssert(keep.waitForExistence(timeout: 5))
+    keep.click()
+    XCTAssert(keep.waitForNonExistence(timeout: 5))
+    XCTAssert(indicator.exists)
+
+    // Closing the window asks the same way, and stopping the recording quits.
+    app.windows.firstMatch.buttons[XCUIIdentifierCloseWindow].click()
+    let quit = app.sheets.buttons["Stop Recording and Quit"]
+    XCTAssert(quit.waitForExistence(timeout: 5))
+    quit.click()
+    XCTAssert(app.wait(for: .notRunning, timeout: 10))
+  }
+
   @MainActor func testShowsRecordingQuality() {
     let app = launch(["CAPTIV_AUDIO_INPUTS": "Capture Card"])
 

@@ -2,15 +2,18 @@ import CaptivDevices
 import CaptivKit
 import SwiftUI
 
-/// Captiv's one window. Being its only scene, the app quits once it closes, which also ends the capture.
+/// Captiv's one window. Being its only scene, the app quits once it closes, which also ends the capture, asking first
+/// while recording.
 @main
 struct CaptivApp: App {
+  @NSApplicationDelegateAdaptor private var quitConfirmation: QuitConfirmation
   @State private var model = makeCaptureModel()
   @State private var panel = PanelVisibility(pointerHideDelay: pointerHideDelay())
 
   var body: some Scene {
     Window("Captiv", id: "viewer") {
       ContentView(model: model, panel: panel)
+        .onAppear { quitConfirmation.model = model }
     }
     .commands {
       CommandGroup(replacing: .appSettings) {
