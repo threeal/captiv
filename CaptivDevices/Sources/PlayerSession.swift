@@ -52,15 +52,14 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
         self.microphoneInput, withDeviceID: microphoneInputID)
       self.session.commitConfiguration()
 
-      // Applied after committing, so the session's own format choice for a newly added input doesn't replace it.
+      // Applied once running, since starting the session replaces each device's format with its own choice.
+      self.session.run(while: self.input != nil || self.microphoneInput != nil)
       if let device = self.input?.device, let cameraModeID {
         VideoModeDiscovery.apply(modeID: cameraModeID, to: device)
       }
       if let device = self.microphoneInput?.device, let microphoneModeID {
         AudioModeDiscovery.apply(modeID: microphoneModeID, to: device)
       }
-
-      self.session.run(while: self.input != nil || self.microphoneInput != nil)
       Task { @MainActor in self.applyMirroring() }
     }
   }

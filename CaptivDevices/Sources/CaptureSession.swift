@@ -111,12 +111,11 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
       recorder.forgetLatestVideoFrame()
     }
 
-    // Applied after committing, so the session's own format choice for a newly added input doesn't replace it.
+    // Applied once running, since starting the session replaces the device's format with its own choice.
+    videoSession.run(while: videoInput != nil)
     if let device = videoInput?.device, let modeID {
       VideoModeDiscovery.apply(modeID: modeID, to: device)
     }
-
-    videoSession.run(while: videoInput != nil)
   }
 
   private func switchAudioInput(to deviceID: String?, modeID: String?) {
@@ -124,11 +123,10 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     audioInput = audioSession.replaceInput(audioInput, withDeviceID: deviceID)
     audioSession.commitConfiguration()
 
-    // Applied after committing, like the video mode, so the session's own format choice doesn't replace it.
+    // Applied once running, like the video mode, since starting the session replaces the device's format.
+    audioSession.run(while: audioInput != nil)
     if let device = audioInput?.device, let modeID {
       AudioModeDiscovery.apply(modeID: modeID, to: device)
     }
-
-    audioSession.run(while: audioInput != nil)
   }
 }
