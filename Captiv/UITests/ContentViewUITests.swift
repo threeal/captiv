@@ -166,11 +166,6 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertEqual(resolution.value as? String, "1280×720")
     XCTAssertEqual(frameRate.value as? String, "60 fps")
 
-    let mirror = app.descendants(matching: .any)["Mirror camera"].firstMatch
-    XCTAssertEqual(mirror.value as? Int, 1)
-    mirror.click()
-    XCTAssertEqual(mirror.value as? Int, 0)
-
     picker.click()
     app.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")
@@ -195,7 +190,9 @@ nonisolated final class ContentViewUITests: XCTestCase {
     let encoding = app.popUpButtons["Camera encoding"]
     let resolution = app.popUpButtons["Camera resolution"]
     let frameRate = app.popUpButtons["Camera frame rate"]
+    let mirror = app.descendants(matching: .any)["Mirror camera"].firstMatch
     XCTAssertFalse(encoding.exists)
+    XCTAssertFalse(mirror.exists)
 
     picker.click()
     picker.menuItems["FaceTime HD Camera"].click()
@@ -218,11 +215,16 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssertEqual(resolution.value as? String, "1280×720")
     XCTAssertEqual(frameRate.value as? String, "60 fps")
 
+    XCTAssertEqual(mirror.value as? Int, 1)
+    mirror.click()
+    XCTAssertEqual(mirror.value as? Int, 0)
+
     picker.click()
     picker.menuItems["None"].click()
     XCTAssertEqual(picker.value as? String, "None")
     XCTAssert(preview.waitForNonExistence(timeout: 5))
     XCTAssertFalse(encoding.exists)
+    XCTAssertFalse(mirror.exists)
   }
 
   @MainActor func testMovingResizingAndClickingCameraPreview() {
