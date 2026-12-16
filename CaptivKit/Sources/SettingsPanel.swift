@@ -25,13 +25,24 @@ struct SettingsPanel: View {
           Text("No capture device connected.")
         }
       }
-      videoSection
-      audioSection
-      if model.canShowCamera {
+      // Each section stays choosable while its access is denied, so its input plays as chosen once access is allowed.
+      if model.canPickVideo {
+        videoSection
+      }
+      if model.canPickAudio {
+        audioSection
+      }
+      if model.canPickCamera {
         cameraSection
       }
-      if model.canRecordMicrophone {
+      if model.canPickMicrophone {
         Section("Microphone") {
+          if model.microphoneLacksAccess {
+            AccessMessage(
+              text: "Captiv needs microphone access to record your microphone.",
+              settingsURL: Self.microphoneSettingsURL
+            )
+          }
           InputPicker(title: "Microphone input", selection: model.microphone)
           if let mode = model.selectedMicrophoneMode {
             // Stays showing the remembered mode while the microphone is disconnected, to be captured again once it
@@ -50,8 +61,7 @@ struct SettingsPanel: View {
           }
         }
       }
-      if model.canPlayAudio || model.canPlayVideo || model.canShowCamera
-        || model.canRecordMicrophone
+      if model.canPickAudio || model.canPickVideo || model.canPickCamera || model.canPickMicrophone
       {
         recordingSection
       }
@@ -65,6 +75,12 @@ struct SettingsPanel: View {
   /// The player's camera, shown over the picture.
   private var cameraSection: some View {
     Section("Camera") {
+      if model.cameraLacksAccess {
+        AccessMessage(
+          text: "Captiv needs camera access to show your camera.",
+          settingsURL: Self.cameraSettingsURL
+        )
+      }
       InputPicker(title: "Camera input", selection: model.camera)
       // Mirroring only flips the camera's preview, so it applies only while a camera is selected.
       if model.camera.selectedID != nil {
@@ -88,58 +104,52 @@ struct SettingsPanel: View {
     }
   }
 
-  @ViewBuilder private var videoSection: some View {
-    if model.hasCameraAccess == false {
-      Section("Video") {
+  private var videoSection: some View {
+    Section("Video") {
+      if model.videoLacksAccess {
         AccessMessage(
           text: "Captiv needs camera access to show the capture card's picture.",
           settingsURL: Self.cameraSettingsURL
         )
       }
-    } else if model.canPlayVideo {
-      Section("Video") {
-        InputPicker(title: "Video input", selection: model.video)
-        if let mode = model.selectedVideoMode {
-          // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
-          VideoModePickers(
-            mode: mode,
-            encodings: model.videoEncodings,
-            resolutions: model.videoResolutions,
-            frameRates: model.videoFrameRates,
-            selectEncoding: model.selectVideoEncoding,
-            selectResolution: model.selectVideoResolution,
-            selectFrameRate: model.selectVideoFrameRate
-          )
-          .disabled(model.video.missingInput != nil)
-        }
+      InputPicker(title: "Video input", selection: model.video)
+      if let mode = model.selectedVideoMode {
+        // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
+        VideoModePickers(
+          mode: mode,
+          encodings: model.videoEncodings,
+          resolutions: model.videoResolutions,
+          frameRates: model.videoFrameRates,
+          selectEncoding: model.selectVideoEncoding,
+          selectResolution: model.selectVideoResolution,
+          selectFrameRate: model.selectVideoFrameRate
+        )
+        .disabled(model.video.missingInput != nil)
       }
     }
   }
 
-  @ViewBuilder private var audioSection: some View {
-    if model.hasMicrophoneAccess == false {
-      Section("Audio") {
+  private var audioSection: some View {
+    Section("Audio") {
+      if model.audioLacksAccess {
         AccessMessage(
           text: "Captiv needs microphone access to play the capture card's audio.",
           settingsURL: Self.microphoneSettingsURL
         )
       }
-    } else if model.canPlayAudio {
-      Section("Audio") {
-        InputPicker(title: "Audio input", selection: model.audio)
-        if let mode = model.selectedAudioMode {
-          // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
-          AudioModePickers(
-            mode: mode,
-            sampleRates: model.audioSampleRates,
-            channelCounts: model.audioChannelCounts,
-            bitDepths: model.audioBitDepths,
-            selectSampleRate: model.selectAudioSampleRate,
-            selectChannelCount: model.selectAudioChannelCount,
-            selectBitDepth: model.selectAudioBitDepth
-          )
-          .disabled(model.audio.missingInput != nil)
-        }
+      InputPicker(title: "Audio input", selection: model.audio)
+      if let mode = model.selectedAudioMode {
+        // Stays showing the remembered mode while the input is disconnected, to be played again once it reconnects.
+        AudioModePickers(
+          mode: mode,
+          sampleRates: model.audioSampleRates,
+          channelCounts: model.audioChannelCounts,
+          bitDepths: model.audioBitDepths,
+          selectSampleRate: model.selectAudioSampleRate,
+          selectChannelCount: model.selectAudioChannelCount,
+          selectBitDepth: model.selectAudioBitDepth
+        )
+        .disabled(model.audio.missingInput != nil)
       }
     }
   }
