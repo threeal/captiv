@@ -1,5 +1,6 @@
 import AVFoundation
 import CaptivKit
+import os
 
 /// Writes the video and audio that capture sessions deliver into one movie file, each in its own track, placing every
 /// frame and sample by when it was captured.
@@ -7,6 +8,8 @@ import CaptivKit
 /// Its data outputs deliver to its own serial queue, and anything the writer isn't ready for is dropped from the file,
 /// so recording never holds back the preview or the sound.
 /// It also keeps the newest video frame, recording or not, for screenshots.
+/// The file being written is also kept outside the queue, so its size can be read without waiting on the queue, which
+/// takes a while to start or finish a file.
 nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
   AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable
 {
@@ -29,6 +32,9 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
   /// When the file's timeline starts, set from the first frame or sample written.
   private var startTime: CMTime?
 
+  /// The file being written, from asking to start until asking to stop, and whether writing it failed.
+  private let file = OSAllocatedUnfairLock<(url: URL, failed: Bool)?>(initialState: nil)
+
   override init() {
     super.init()
     videoOutput.videoSettings = [:]
@@ -48,8 +54,12 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
     audio: (format: CMFormatDescription, clock: CMClock)?,
     quality: Double
   ) {
+    file.withLock { $0 = (url, false) }
     queue.async {
-      guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mov) else { return }
+      guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mov) else {
+        self.markFailed(url)
+        return
+      }
       if let video {
         let dimensions = CMVideoFormatDescriptionGetDimensions(video.format)
         let input = AVAssetWriterInput(
@@ -88,12 +98,14 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
         self.writer = writer
       } catch {
         self.reset()
+        self.markFailed(url)
       }
     }
   }
 
   /// Stops writing, finishing the file, or removing it when nothing was written, then calls the given completion.
   func stop(completion: @escaping @Sendable () -> Void = {}) {
+    file.withLock { $0 = nil }
     queue.async {
       guard let writer = self.writer else {
         completion()
@@ -132,10 +144,17 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
 
   /// The size of the file so far, in bytes, or nil when not recording or when writing failed.
   func recordedBytes() -> Int64? {
-    queue.sync {
-      guard let writer, writer.status != .failed else { return nil }
-      let attributes = try? FileManager.default.attributesOfItem(atPath: writer.outputURL.path)
-      return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+    guard let file = file.withLock({ $0 }), !file.failed else { return nil }
+    let attributes = try? FileManager.default.attributesOfItem(atPath: file.url.path)
+    return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+  }
+
+  /// Notes that writing the file at the given URL failed, unless it's no longer the one being written.
+  private func markFailed(_ url: URL) {
+    file.withLock { file in
+      if file?.url == url {
+        file?.failed = true
+      }
     }
   }
 
@@ -148,7 +167,13 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
     if isVideo {
       latestFrame = sampleBuffer.imageBuffer
     }
-    guard let writer, writer.status == .writing else { return }
+    guard let writer else { return }
+    guard writer.status == .writing else {
+      if writer.status == .failed {
+        markFailed(writer.outputURL)
+      }
+      return
+    }
     guard let receiver = isVideo ? videoReceiver : audioReceiver,
       let clock = isVideo ? videoClock : audioClock,
       let buffer = Self.retimed(sampleBuffer, from: clock)?.buffer
