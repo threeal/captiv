@@ -104,6 +104,7 @@ public struct ContentView: View {
     }
     .frame(minWidth: 480, minHeight: 270)
     .environment(\.colorScheme, .dark)
+    .background(WindowCloseGuard(model: model))
     .task {
       model.refresh()
       await model.checkAccess()
