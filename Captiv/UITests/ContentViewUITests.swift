@@ -272,10 +272,27 @@ nonisolated final class ContentViewUITests: XCTestCase {
       "CAPTIV_MICROPHONE_ACCESS": "denied",
     ])
 
-    let text = "Captiv needs microphone access to play the capture card's audio."
-    XCTAssert(app.staticTexts[text].waitForExistence(timeout: 5))
+    let text = app.staticTexts["Captiv needs microphone access to play the capture card's audio."]
+    XCTAssert(text.waitForExistence(timeout: 5))
     XCTAssert(app.links["Open Privacy & Security Settings"].exists)
-    XCTAssertFalse(app.popUpButtons.firstMatch.exists)
+
+    // The input stays choosable, and choosing none leaves nothing that needs the access.
+    let picker = app.popUpButtons["Audio input"]
+    XCTAssertEqual(picker.value as? String, "Capture Card")
+    picker.click()
+    picker.menuItems["None"].click()
+    XCTAssert(text.waitForNonExistence(timeout: 5))
+    XCTAssertFalse(app.links["Open Privacy & Security Settings"].exists)
+
+    // The microphone says the same once one is chosen.
+    let microphonePicker = app.popUpButtons["Microphone input"]
+    XCTAssertEqual(microphonePicker.value as? String, "None")
+    microphonePicker.click()
+    microphonePicker.menuItems["Capture Card"].click()
+    let microphoneText = app.staticTexts[
+      "Captiv needs microphone access to record your microphone."]
+    XCTAssert(microphoneText.waitForExistence(timeout: 5))
+    XCTAssert(app.links["Open Privacy & Security Settings"].exists)
   }
 
   @MainActor func testExplainsDeniedCameraAccess() {
@@ -284,10 +301,26 @@ nonisolated final class ContentViewUITests: XCTestCase {
       "CAPTIV_CAMERA_ACCESS": "denied",
     ])
 
-    let text = "Captiv needs camera access to show the capture card's picture."
-    XCTAssert(app.staticTexts[text].waitForExistence(timeout: 5))
+    let text = app.staticTexts["Captiv needs camera access to show the capture card's picture."]
+    XCTAssert(text.waitForExistence(timeout: 5))
     XCTAssert(app.links["Open Privacy & Security Settings"].exists)
-    XCTAssertFalse(app.popUpButtons.firstMatch.exists)
+
+    // The input stays choosable, and choosing none leaves nothing that needs the access.
+    let picker = app.popUpButtons["Video input"]
+    XCTAssertEqual(picker.value as? String, "Capture Card")
+    picker.click()
+    picker.menuItems["None"].click()
+    XCTAssert(text.waitForNonExistence(timeout: 5))
+    XCTAssertFalse(app.links["Open Privacy & Security Settings"].exists)
+
+    // The camera says the same once one is chosen.
+    let cameraPicker = app.popUpButtons["Camera input"]
+    XCTAssertEqual(cameraPicker.value as? String, "None")
+    cameraPicker.click()
+    cameraPicker.menuItems["Capture Card"].click()
+    let cameraText = app.staticTexts["Captiv needs camera access to show your camera."]
+    XCTAssert(cameraText.waitForExistence(timeout: 5))
+    XCTAssert(app.links["Open Privacy & Security Settings"].exists)
   }
 
   @MainActor func testHidingPanelWithEscapeAndShowingWithClick() {

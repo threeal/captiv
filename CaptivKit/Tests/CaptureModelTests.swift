@@ -156,7 +156,7 @@ private func makeModel(
   videoInputs.change(to: [], defaultID: nil)
   audioInputs.finish()
   await model.watchInputs()
-  #expect(model.canPlayVideo)
+  #expect(model.canPickVideo)
   #expect(playback.played.last == Played(audio: "mic", video: nil))
   videoInputs.change(to: [card], defaultID: "card")
   audioInputs.finish()
@@ -179,9 +179,13 @@ private func makeModel(
   await model.checkAccess()
   model.refresh()
   #expect(model.hasMicrophoneAccess == false)
-  #expect(!model.canPlayAudio)
-  #expect(model.canPlayVideo)
+  #expect(model.canPickAudio)
+  #expect(model.audioLacksAccess)
+  #expect(model.canPickVideo)
+  #expect(!model.videoLacksAccess)
   #expect(playback.played == [Played(audio: nil, video: "cam")])
+  model.audio.select(nil)
+  #expect(!model.audioLacksAccess)
 }
 
 @Test func deniedCameraAccessPlaysOnlyAudio() async {
@@ -190,17 +194,21 @@ private func makeModel(
   await model.checkAccess()
   model.refresh()
   #expect(model.hasCameraAccess == false)
-  #expect(model.canPlayAudio)
-  #expect(!model.canPlayVideo)
+  #expect(model.canPickAudio)
+  #expect(!model.audioLacksAccess)
+  #expect(model.canPickVideo)
+  #expect(model.videoLacksAccess)
   #expect(playback.played == [Played(audio: "mic", video: nil)])
+  model.video.select(nil)
+  #expect(!model.videoLacksAccess)
 }
 
 @Test func cannotPlayAKindWithoutInputs() async {
   let model = makeModel(videoInputs: FakeCaptureInputs(list: [], defaultID: nil))
   await model.checkAccess()
   model.refresh()
-  #expect(model.canPlayAudio)
-  #expect(!model.canPlayVideo)
+  #expect(model.canPickAudio)
+  #expect(!model.canPickVideo)
 }
 
 @Test func allowingAccessLaterPlaysSelectedInputs() async {
@@ -343,7 +351,7 @@ private let cardAndCameraModes = FakeVideoModes(
   audioInputs.change(to: [], defaultID: nil)
   videoInputs.finish()
   await model.watchInputs()
-  #expect(model.canPlayAudio)
+  #expect(model.canPickAudio)
   #expect(model.audio.missingInput == card)
 }
 
@@ -810,7 +818,7 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
   await model.checkAccess()
   model.refresh()
   #expect(model.camera.selectedID == nil)
-  #expect(model.canShowCamera)
+  #expect(model.canPickCamera)
   #expect(!model.isShowingCamera)
   #expect(playerPlayback.shown.isEmpty)
 }
@@ -858,16 +866,19 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
   )
   await model.checkAccess()
   model.refresh()
-  #expect(!model.canShowCamera)
+  #expect(model.canPickCamera)
+  #expect(model.cameraLacksAccess)
   #expect(!model.isShowingCamera)
   #expect(playerPlayback.shown.isEmpty)
+  model.camera.select(nil)
+  #expect(!model.cameraLacksAccess)
 }
 
 @Test func cannotShowCameraWithoutCameras() async {
   let model = makeModel(cameraInputs: unchangingInputs([]))
   await model.checkAccess()
   model.refresh()
-  #expect(!model.canShowCamera)
+  #expect(!model.canPickCamera)
 }
 
 @Test func allowingAccessLaterShowsSavedCamera() async {
@@ -911,7 +922,7 @@ private func makeModelWithAudioModes(active: String) async -> CaptureModel {
   await model.checkAccess()
   model.refresh()
   #expect(model.camera.missingInput == camera)
-  #expect(model.canShowCamera)
+  #expect(model.canPickCamera)
   #expect(!model.isShowingCamera)
   #expect(playerPlayback.shown.isEmpty)
   videoModes.modes["cam"] = [vga]
@@ -1162,7 +1173,7 @@ private func makeModelWithCameraModes(
   await model.checkAccess()
   model.refresh()
   #expect(model.microphone.selectedID == nil)
-  #expect(model.canRecordMicrophone)
+  #expect(model.canPickMicrophone)
   model.microphone.select("mic")
   #expect(playerPlayback.shown == [Shown(camera: nil, microphone: "mic")])
   #expect(settings.saved.microphoneInput == .input(microphone))
@@ -1174,14 +1185,14 @@ private func makeModelWithCameraModes(
   let model = makeModel(microphoneInputs: unchangingInputs([]))
   await model.checkAccess()
   model.refresh()
-  #expect(!model.canRecordMicrophone)
+  #expect(!model.canPickMicrophone)
   let disconnected = makeModel(
     microphoneInputs: unchangingInputs([]),
     settings: MemorySettingsStore(CaptureSettings(microphoneInput: .input(microphone)))
   )
   await disconnected.checkAccess()
   disconnected.refresh()
-  #expect(disconnected.canRecordMicrophone)
+  #expect(disconnected.canPickMicrophone)
 }
 
 @Test func microphoneNeedsMicrophoneAccess() async {
@@ -1194,8 +1205,11 @@ private func makeModelWithCameraModes(
   await model.checkAccess()
   model.refresh()
   #expect(model.microphone.selectedID == "mic")
-  #expect(!model.canRecordMicrophone)
+  #expect(model.canPickMicrophone)
+  #expect(model.microphoneLacksAccess)
   #expect(playerPlayback.shown.isEmpty)
+  model.microphone.select(nil)
+  #expect(!model.microphoneLacksAccess)
 }
 
 @Test func microphoneAloneIsRecordedIntoThePlayersFile() async {

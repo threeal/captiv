@@ -222,24 +222,44 @@ public final class CaptureModel {
     videoModes.first { $0.id == selectedVideoModeID }
   }
 
-  /// Whether there's an audio input to pick or one selected, with microphone access not denied.
-  public var canPlayAudio: Bool {
-    hasMicrophoneAccess != false && (!audio.inputs.isEmpty || audio.selectedID != nil)
+  /// Whether there's an audio input to pick or one selected, even while microphone access is denied.
+  public var canPickAudio: Bool {
+    !audio.inputs.isEmpty || audio.selectedID != nil
   }
 
-  /// Whether there's a video input to pick or one selected, with camera access not denied.
-  public var canPlayVideo: Bool {
-    hasCameraAccess != false && (!video.inputs.isEmpty || video.selectedID != nil)
+  /// Whether there's a video input to pick or one selected, even while camera access is denied.
+  public var canPickVideo: Bool {
+    !video.inputs.isEmpty || video.selectedID != nil
   }
 
-  /// Whether there's a microphone to pick or one selected, with microphone access not denied.
-  public var canRecordMicrophone: Bool {
-    hasMicrophoneAccess != false && (!microphone.inputs.isEmpty || microphone.selectedID != nil)
+  /// Whether there's a microphone to pick or one selected, even while microphone access is denied.
+  public var canPickMicrophone: Bool {
+    !microphone.inputs.isEmpty || microphone.selectedID != nil
   }
 
-  /// Whether there's a camera to pick or one selected, with camera access not denied.
-  public var canShowCamera: Bool {
-    hasCameraAccess != false && (!camera.inputs.isEmpty || camera.selectedID != nil)
+  /// Whether there's a camera to pick or one selected, even while camera access is denied.
+  public var canPickCamera: Bool {
+    !camera.inputs.isEmpty || camera.selectedID != nil
+  }
+
+  /// Whether an audio input is selected while microphone access is denied, so it can't play.
+  public var audioLacksAccess: Bool {
+    hasMicrophoneAccess == false && audio.selectedID != nil
+  }
+
+  /// Whether a video input is selected while camera access is denied, so it can't play.
+  public var videoLacksAccess: Bool {
+    hasCameraAccess == false && video.selectedID != nil
+  }
+
+  /// Whether a microphone is selected while microphone access is denied, so it can't be captured.
+  public var microphoneLacksAccess: Bool {
+    hasMicrophoneAccess == false && microphone.selectedID != nil
+  }
+
+  /// Whether a camera is selected while camera access is denied, so it can't be shown.
+  public var cameraLacksAccess: Bool {
+    hasCameraAccess == false && camera.selectedID != nil
   }
 
   @ObservationIgnored private var playing = PlayingInputs()
