@@ -78,8 +78,33 @@ public final class CaptureModel {
   /// last ``sampleRecording()``.
   public private(set) var recordedBytes: Int64 = 0
 
-  /// How many screenshots have been saved, which grows with each one so it can be confirmed.
-  public private(set) var savedScreenshots = 0
+  /// A short note on what pressing a key did, shown over the picture.
+  public enum Notice: Equatable {
+    /// A screenshot was saved.
+    case screenshotSaved
+    /// Nothing was playing to record, possibly for a selected input lacking access.
+    case nothingToRecord(lacksAccess: Bool)
+    /// No video was playing to take a screenshot of, possibly for the selected video input lacking access.
+    case nothingToScreenshot(lacksAccess: Bool)
+
+    /// What the note says.
+    public var text: String {
+      switch self {
+      case .screenshotSaved: "Screenshot saved"
+      case .nothingToRecord(lacksAccess: false): "Nothing to record"
+      case .nothingToRecord(lacksAccess: true):
+        "Nothing to record without camera or microphone access"
+      case .nothingToScreenshot(lacksAccess: false): "Nothing to screenshot"
+      case .nothingToScreenshot(lacksAccess: true): "Nothing to screenshot without camera access"
+      }
+    }
+  }
+
+  /// The latest note on what pressing a key did, if any.
+  public private(set) var notice: Notice?
+
+  /// How many notes have been noted, which grows with each one so the same note shows again each time.
+  public private(set) var noticeCount = 0
 
   /// Whether the playing inputs are being recorded.
   public var isRecording: Bool {
@@ -623,7 +648,7 @@ public final class CaptureModel {
   /// Starts recording while not recording, or stops recording while recording.
   ///
   /// The playing inputs are recorded into one file, and the showing camera into another, named after the first with
-  /// "-player" added, each only when there's something to record. Nothing starts while neither is.
+  /// "-player" added, each only when there's something to record. Nothing starts while neither is, noting why.
   public func toggleRecording() {
     if isRecording {
       stopRecording()
@@ -645,17 +670,30 @@ public final class CaptureModel {
       inputsBytes = 0
       playerBytes = 0
       recordedBytes = 0
+    } else {
+      let lacksAccess =
+        audioLacksAccess || videoLacksAccess || cameraLacksAccess || microphoneLacksAccess
+      note(.nothingToRecord(lacksAccess: lacksAccess))
     }
   }
 
-  /// Saves the playing video input's current frame as a screenshot, counting it once saved.
+  /// Saves the playing video input's current frame as a screenshot, noting it once saved.
   ///
-  /// Nothing is saved while no video input plays.
+  /// Nothing is saved while no video input plays, noting why.
   public func saveScreenshot() async {
-    guard playing.videoID != nil else { return }
-    if await screenshots.saveScreenshot() {
-      savedScreenshots += 1
+    guard playing.videoID != nil else {
+      note(.nothingToScreenshot(lacksAccess: videoLacksAccess))
+      return
     }
+    if await screenshots.saveScreenshot() {
+      note(.screenshotSaved)
+    }
+  }
+
+  /// Shows the given note, again from the start if it's already showing.
+  private func note(_ notice: Notice) {
+    self.notice = notice
+    noticeCount += 1
   }
 
   /// Reads how large the current recording's files have grown, or notices that either ended on its own, ending the
