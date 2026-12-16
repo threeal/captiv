@@ -242,6 +242,16 @@ public final class CaptureModel {
     !camera.inputs.isEmpty || camera.selectedID != nil
   }
 
+  /// Whether an audio input or microphone is selected, which needs microphone access to be captured.
+  private var needsMicrophoneAccess: Bool {
+    audio.selectedID != nil || microphone.selectedID != nil
+  }
+
+  /// Whether a video input or camera is selected, which needs camera access to be captured.
+  private var needsCameraAccess: Bool {
+    video.selectedID != nil || camera.selectedID != nil
+  }
+
   /// Whether an audio input is selected while microphone access is denied, so it can't play.
   public var audioLacksAccess: Bool {
     hasMicrophoneAccess == false && audio.selectedID != nil
@@ -355,31 +365,55 @@ public final class CaptureModel {
     audio.onChange = { [weak self] in
       self?.updateAudioModes()
       self?.updatePlayback()
+      self?.requestNewlyNeededAccess()
       self?.saveSettings()
     }
     video.onChange = { [weak self] in
       self?.updateVideoModes()
       self?.updatePlayback()
+      self?.requestNewlyNeededAccess()
       self?.saveSettings()
     }
     microphone.onChange = { [weak self] in
       self?.updateMicrophoneModes()
       self?.updatePlayerInputs()
+      self?.requestNewlyNeededAccess()
       self?.saveSettings()
     }
     camera.onChange = { [weak self] in
       self?.updateCameraModes()
       self?.updatePlayerInputs()
+      self?.requestNewlyNeededAccess()
       self?.saveSettings()
     }
   }
 
-  /// Asks for microphone and camera access, then plays or stops each kind of input and the camera to match the answers.
+  /// Asks for the access the selected inputs need, then plays or stops each kind of input and the camera to match the
+  /// answers: microphone access for an audio input or microphone, and camera access for a video input or camera.
   ///
-  /// The user is only asked the first time. Afterwards, the answers stay the same until Captiv is reopened, since macOS has it reopened whenever its access changes in System Settings.
+  /// The user is only asked the first time. Afterwards, the answers stay the same until Captiv is reopened, since macOS
+  /// has it reopened whenever its access changes in System Settings.
   public func checkAccess() async {
-    hasMicrophoneAccess = await microphoneAccess.requestAccess()
-    hasCameraAccess = await cameraAccess.requestAccess()
+    await requestAccess(microphone: needsMicrophoneAccess, camera: needsCameraAccess)
+  }
+
+  /// Asks for access that a selection needs and that was never asked for, such as once an input connects after
+  /// launching with none.
+  private func requestNewlyNeededAccess() {
+    let asksMicrophone = needsMicrophoneAccess && hasMicrophoneAccess == nil
+    let asksCamera = needsCameraAccess && hasCameraAccess == nil
+    guard asksMicrophone || asksCamera else { return }
+    Task { await requestAccess(microphone: asksMicrophone, camera: asksCamera) }
+  }
+
+  /// Asks for the given kinds of access, then plays or stops each kind of input and the camera to match the answers.
+  private func requestAccess(microphone: Bool, camera: Bool) async {
+    if microphone {
+      hasMicrophoneAccess = await microphoneAccess.requestAccess()
+    }
+    if camera {
+      hasCameraAccess = await cameraAccess.requestAccess()
+    }
     updatePlayback()
     updatePlayerInputs()
   }

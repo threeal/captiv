@@ -105,8 +105,8 @@ public struct ContentView: View {
     .frame(minWidth: 480, minHeight: 270)
     .environment(\.colorScheme, .dark)
     .task {
-      await model.checkAccess()
       model.refresh()
+      await model.checkAccess()
       await model.watchInputs()
     }
   }
