@@ -420,7 +420,7 @@ private let cardAndCameraModes = FakeVideoModes(
   #expect(model.recordedBytes == 0)
 }
 
-@Test func savingScreenshotCountsIt() async {
+@Test func savingScreenshotNotesIt() async {
   let screenshots = FakeScreenshotSaver()
   let model = makeModel(screenshots: screenshots)
   model.refresh()
@@ -428,10 +428,11 @@ private let cardAndCameraModes = FakeVideoModes(
   await model.saveScreenshot()
   await model.saveScreenshot()
   #expect(screenshots.saves == 2)
-  #expect(model.savedScreenshots == 2)
+  #expect(model.notice == .screenshotSaved)
+  #expect(model.noticeCount == 2)
 }
 
-@Test func failedScreenshotIsNotCounted() async {
+@Test func failedScreenshotIsNotNoted() async {
   let screenshots = FakeScreenshotSaver()
   screenshots.succeeds = false
   let model = makeModel(screenshots: screenshots)
@@ -439,7 +440,8 @@ private let cardAndCameraModes = FakeVideoModes(
   await model.checkAccess()
   await model.saveScreenshot()
   #expect(screenshots.saves == 1)
-  #expect(model.savedScreenshots == 0)
+  #expect(model.notice == nil)
+  #expect(model.noticeCount == 0)
 }
 
 @Test func screenshotIsNotSavedWhileNoVideoPlays() async {
@@ -450,7 +452,78 @@ private let cardAndCameraModes = FakeVideoModes(
   model.video.select(nil)
   await model.saveScreenshot()
   #expect(screenshots.saves == 0)
-  #expect(model.savedScreenshots == 0)
+  #expect(model.notice == .nothingToScreenshot(lacksAccess: false))
+  #expect(model.noticeCount == 1)
+}
+
+@Test func screenshotWithoutCameraAccessIsNotedForLackingIt() async {
+  let screenshots = FakeScreenshotSaver()
+  let model = makeModel(screenshots: screenshots, cameraAccess: FakeCaptureAccess(allowed: false))
+  model.refresh()
+  await model.checkAccess()
+  await model.saveScreenshot()
+  #expect(screenshots.saves == 0)
+  #expect(model.notice == .nothingToScreenshot(lacksAccess: true))
+}
+
+@Test func recordingWithNothingPlayingIsNoted() async {
+  let recorder = FakeRecorder()
+  let model = makeModel(recorder: recorder)
+  model.refresh()
+  await model.checkAccess()
+  model.audio.select(nil)
+  model.video.select(nil)
+  model.toggleRecording()
+  #expect(!model.isRecording)
+  #expect(recorder.calls.isEmpty)
+  #expect(model.notice == .nothingToRecord(lacksAccess: false))
+  model.toggleRecording()
+  #expect(model.noticeCount == 2)
+}
+
+@Test func recordingWithoutAccessIsNotedForLackingItForAnySelectedKind() async {
+  let deniedMicrophone = makeModel(
+    videoInputs: FakeCaptureInputs(list: [], defaultID: nil),
+    microphoneAccess: FakeCaptureAccess(allowed: false))
+  deniedMicrophone.refresh()
+  await deniedMicrophone.checkAccess()
+  deniedMicrophone.toggleRecording()
+  #expect(deniedMicrophone.notice == .nothingToRecord(lacksAccess: true))
+  let deniedCamera = makeModel(
+    audioInputs: FakeCaptureInputs(list: [], defaultID: nil),
+    cameraAccess: FakeCaptureAccess(allowed: false))
+  deniedCamera.refresh()
+  await deniedCamera.checkAccess()
+  deniedCamera.toggleRecording()
+  #expect(deniedCamera.notice == .nothingToRecord(lacksAccess: true))
+  let deniedPlayer = makeModel(
+    audioInputs: FakeCaptureInputs(list: [], defaultID: nil),
+    videoInputs: FakeCaptureInputs(list: [], defaultID: nil),
+    microphoneAccess: FakeCaptureAccess(allowed: false),
+    cameraAccess: FakeCaptureAccess(allowed: false))
+  deniedPlayer.refresh()
+  deniedPlayer.camera.select("cam")
+  deniedPlayer.microphone.select("mic")
+  await deniedPlayer.checkAccess()
+  deniedPlayer.toggleRecording()
+  #expect(deniedPlayer.notice == .nothingToRecord(lacksAccess: true))
+  deniedPlayer.camera.select(nil)
+  deniedPlayer.toggleRecording()
+  #expect(deniedPlayer.notice == .nothingToRecord(lacksAccess: true))
+  #expect(deniedPlayer.noticeCount == 2)
+}
+
+@Test func noticesSayWhatHappened() {
+  #expect(CaptureModel.Notice.screenshotSaved.text == "Screenshot saved")
+  #expect(CaptureModel.Notice.nothingToRecord(lacksAccess: false).text == "Nothing to record")
+  #expect(
+    CaptureModel.Notice.nothingToRecord(lacksAccess: true).text
+      == "Nothing to record without camera or microphone access")
+  #expect(
+    CaptureModel.Notice.nothingToScreenshot(lacksAccess: false).text == "Nothing to screenshot")
+  #expect(
+    CaptureModel.Notice.nothingToScreenshot(lacksAccess: true).text
+      == "Nothing to screenshot without camera access")
 }
 
 /// Audio modes for the microphone, starting in stereo, and for the card, starting in mono.

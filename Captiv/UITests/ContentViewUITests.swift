@@ -396,6 +396,13 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.typeKey("r", modifierFlags: [])
     XCTAssert(indicator.waitForNonExistence(timeout: 5))
     XCTAssert(picker.isEnabled)
+
+    // With nothing to record, the key says so instead.
+    picker.click()
+    picker.menuItems["None"].click()
+    app.typeKey("r", modifierFlags: [])
+    XCTAssert(app.staticTexts["Nothing to record"].waitForExistence(timeout: 5))
+    XCTAssertFalse(indicator.exists)
   }
 
   @MainActor func testSavingScreenshotWithKey() {

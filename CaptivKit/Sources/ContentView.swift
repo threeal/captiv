@@ -49,9 +49,9 @@ public struct ContentView: View {
           if let start = model.recordingStart {
             RecordingIndicator(model: model, start: start)
           }
-          if model.savedScreenshots > 0 {
-            ScreenshotConfirmation()
-              .id(model.savedScreenshots)
+          if let notice = model.notice {
+            FadingNote(text: notice.text)
+              .id(model.noticeCount)
           }
         }
         HStack(spacing: TopBarLayout.spacing) {
