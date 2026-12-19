@@ -189,11 +189,24 @@ final class QueuedAudioLevels: AudioLevelSource {
 final class FakeCaptureAccess: CaptureAccess {
   var allowed: Bool
 
+  /// What's known without asking.
+  private let current: Bool?
+
   /// How many times access was asked for.
   private(set) var requests = 0
 
-  init(allowed: Bool) {
+  /// Access that was already answered before launch, so it's known without asking.
+  convenience init(allowed: Bool) {
+    self.init(allowed: allowed, current: allowed)
+  }
+
+  init(allowed: Bool, current: Bool?) {
     self.allowed = allowed
+    self.current = current
+  }
+
+  func currentAccess() -> Bool? {
+    current
   }
 
   func requestAccess() async -> Bool {

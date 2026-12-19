@@ -45,6 +45,8 @@ import Testing
 @Test func fixedCaptureAccessGivesItsAnswer() async {
   #expect(await FixedCaptureAccess(allowed: true).requestAccess())
   #expect(!(await FixedCaptureAccess(allowed: false).requestAccess()))
+  #expect(FixedCaptureAccess(allowed: true).currentAccess() == true)
+  #expect(FixedCaptureAccess(allowed: false).currentAccess() == false)
 }
 
 @Test func inertRecorderReportsAnEmptyRecording() {

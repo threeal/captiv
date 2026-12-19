@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Selects an audio and a video input, each in one of its modes, and plays them until stopped, keeping the Mac awake
+/// Selects an audio and a video input, each in one of its modes, and plays them while monitoring, keeping the Mac awake
 /// while either plays and tracking the audio's recent levels.
 ///
 /// A camera can also be selected, shown on its own in one of its modes, apart from the inputs that play and record, and
@@ -10,7 +10,8 @@ import Observation
 /// The inputs, the camera and its placement, the mode chosen for each input and camera, and the recording quality are
 /// kept between sessions in the given settings store, saved as they're chosen and restored by ``refresh()``.
 ///
-/// Neither kind plays until ``checkAccess()`` finds its access allowed: microphone access for audio and camera access for video.
+/// Nothing plays until ``startMonitoring()``, and then neither kind plays without its access allowed: microphone access
+/// for audio and camera access for video.
 @Observable
 public final class CaptureModel {
   /// The inputs playing together, compared to tell playback only when they change.
@@ -106,15 +107,19 @@ public final class CaptureModel {
   /// How many notes have been noted, which grows with each one so the same note shows again each time.
   public private(set) var noticeCount = 0
 
+  /// Whether the selected inputs and the player's camera and microphone are playing, from ``startMonitoring()`` until
+  /// ``stopMonitoring()``.
+  public private(set) var isMonitoring = false
+
   /// Whether the playing inputs are being recorded.
   public var isRecording: Bool {
     recordingStart != nil
   }
 
-  /// Whether microphone access is allowed, or nil until ``checkAccess()`` has asked.
+  /// Whether microphone access is allowed, or nil while the user hasn't been asked yet.
   public private(set) var hasMicrophoneAccess: Bool?
 
-  /// Whether camera access is allowed, or nil until ``checkAccess()`` has asked.
+  /// Whether camera access is allowed, or nil while the user hasn't been asked yet.
   public private(set) var hasCameraAccess: Bool?
 
   /// The recent levels of the playing audio input, oldest first, each from 0 for silence to 1 for full scale.
@@ -382,6 +387,8 @@ public final class CaptureModel {
     self.microphoneAccess = microphoneAccess
     self.cameraAccess = cameraAccess
     self.settingsStore = settingsStore
+    hasMicrophoneAccess = microphoneAccess.currentAccess()
+    hasCameraAccess = cameraAccess.currentAccess()
     settings = settingsStore.load()
     recordingQuality = settings.recordingQuality.map { min(max($0, 0), 100) } ?? 95
     cameraPlacement = settings.cameraPlacement ?? .standard
@@ -422,12 +429,12 @@ public final class CaptureModel {
     await requestAccess(microphone: needsMicrophoneAccess, camera: needsCameraAccess)
   }
 
-  /// Asks for access that a selection needs and that was never asked for, such as once an input connects after
-  /// launching with none.
+  /// Asks for access that a selection made while monitoring needs and that was never asked for, such as once an input
+  /// connects after starting with none.
   private func requestNewlyNeededAccess() {
     let asksMicrophone = needsMicrophoneAccess && hasMicrophoneAccess == nil
     let asksCamera = needsCameraAccess && hasCameraAccess == nil
-    guard asksMicrophone || asksCamera else { return }
+    guard isMonitoring, asksMicrophone || asksCamera else { return }
     Task { await requestAccess(microphone: asksMicrophone, camera: asksCamera) }
   }
 
@@ -443,8 +450,25 @@ public final class CaptureModel {
     updatePlayerInputs()
   }
 
+  /// Plays each selected input, camera and microphone whose access is allowed, until ``stopMonitoring()``.
+  ///
+  /// Access isn't asked for here, so ``checkAccess()`` comes first, to know before starting what can't play.
+  public func startMonitoring() {
+    isMonitoring = true
+    updatePlayback()
+    updatePlayerInputs()
+  }
+
+  /// Stops playing everything, which also stops any recording and lets the Mac sleep again, and clears the last note.
+  public func stopMonitoring() {
+    isMonitoring = false
+    notice = nil
+    updatePlayback()
+    updatePlayerInputs()
+  }
+
   /// Lists the audio and video inputs and the cameras again, selects the saved input of each, or its default when none
-  /// was saved, and plays them.
+  /// was saved, and plays them while monitoring.
   ///
   /// Unlike the inputs, the camera has no default, so none is selected until one is chosen.
   public func refresh() {
@@ -735,14 +759,14 @@ public final class CaptureModel {
     return Array(levels.dropFirst()) + [level]
   }
 
-  /// Plays each selected input whose access is allowed, and keeps the Mac awake while any plays.
+  /// Plays each selected input whose access is allowed while monitoring, and keeps the Mac awake while any plays.
   ///
   /// Once no input plays, the inputs' file stops, since there's nothing left to record in it.
   private func updatePlayback() {
     var next = PlayingInputs()
-    next.audioID = hasMicrophoneAccess == true ? audio.availableID : nil
+    next.audioID = isMonitoring && hasMicrophoneAccess == true ? audio.availableID : nil
     next.audioModeID = next.audioID != nil ? selectedAudioModeID : nil
-    next.videoID = hasCameraAccess == true ? video.availableID : nil
+    next.videoID = isMonitoring && hasCameraAccess == true ? video.availableID : nil
     next.videoModeID = next.videoID != nil ? selectedVideoModeID : nil
     guard next != playing else { return }
     if next.audioID == nil && next.videoID == nil {
@@ -758,13 +782,13 @@ public final class CaptureModel {
     sleepBlocker.setBlocking(next.audioID != nil || next.videoID != nil)
   }
 
-  /// Shows the selected camera while camera access is allowed, and captures the selected microphone while microphone
-  /// access is, stopping the player's file once neither is left.
+  /// Shows the selected camera while monitoring with camera access allowed, and captures the selected microphone while
+  /// monitoring with microphone access allowed, stopping the player's file once neither is left.
   private func updatePlayerInputs() {
     var next = PlayerInputs()
-    next.cameraID = hasCameraAccess == true ? camera.availableID : nil
+    next.cameraID = isMonitoring && hasCameraAccess == true ? camera.availableID : nil
     next.cameraModeID = next.cameraID != nil ? selectedCameraModeID : nil
-    next.microphoneID = hasMicrophoneAccess == true ? microphone.availableID : nil
+    next.microphoneID = isMonitoring && hasMicrophoneAccess == true ? microphone.availableID : nil
     next.microphoneModeID = next.microphoneID != nil ? selectedMicrophoneModeID : nil
     guard next != player else { return }
     if next.cameraID == nil && next.microphoneID == nil {
