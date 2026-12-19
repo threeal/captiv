@@ -8,6 +8,14 @@ public struct SystemCaptureAccess: CaptureAccess {
 
   private let mediaType: AVMediaType
 
+  public func currentAccess() -> Bool? {
+    switch AVCaptureDevice.authorizationStatus(for: mediaType) {
+    case .authorized: true
+    case .notDetermined: nil
+    default: false
+    }
+  }
+
   public func requestAccess() async -> Bool {
     await AVCaptureDevice.requestAccess(for: mediaType)
   }

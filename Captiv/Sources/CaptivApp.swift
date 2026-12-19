@@ -8,20 +8,13 @@ import SwiftUI
 struct CaptivApp: App {
   @NSApplicationDelegateAdaptor private var quitConfirmation: QuitConfirmation
   @State private var model = makeCaptureModel()
-  @State private var panel = PanelVisibility(pointerHideDelay: pointerHideDelay())
+  @State private var controls = ControlsVisibility(hideDelay: pointerHideDelay())
 
   var body: some Scene {
     Window("Captiv", id: "viewer") {
-      ContentView(model: model, panel: panel)
+      ContentView(model: model, controls: controls)
         .onAppear { quitConfirmation.model = model }
     }
-    .commands {
-      CommandGroup(replacing: .appSettings) {
-        Button("Settings…") { panel.show() }
-          .keyboardShortcut(",")
-      }
-    }
-    .windowStyle(.hiddenTitleBar)
     .windowBackgroundDragBehavior(.enabled)
     .defaultSize(width: 960, height: 540)
   }
@@ -84,7 +77,7 @@ private func makeCaptureModel() -> CaptureModel {
   )
 }
 
-/// How long the pointer stays still before hiding while the panel is hidden: 3 seconds, unless the UI tests give another
+/// How long the pointer stays still over the monitor before hiding: 3 seconds, unless the UI tests give another
 /// number of seconds in `CAPTIV_POINTER_HIDE_DELAY`.
 private func pointerHideDelay() -> Duration {
   let seconds = ProcessInfo.processInfo.environment["CAPTIV_POINTER_HIDE_DELAY"].flatMap(
