@@ -15,10 +15,16 @@ Use real devices only when a change depends on real capture, such as formats or 
 
 ## Coverage
 
-CI requires 100% line coverage except `Captiv/Sources/CaptivApp.swift` and `CaptivDevices/`. Views are reached only by UI tests, which can't create states the stand-ins lack, like a disconnected input, so put every decision in `CaptivKit`'s model, where unit tests reach each case, and have views only draw the result.
+CI requires 100% line coverage except `Captiv/Sources/CaptivApp.swift` and `CaptivDevices/`, and counts a line as uncovered when any closure on it never ran. Put every decision in `CaptivKit`'s model, where unit tests reach each case, and have views only draw the result.
+
+`CaptivKit/Tests/ContentViewTests.swift` draws `ContentView` in an off-screen window for each state, covering whatever runs while drawing, but not handlers such as button actions or gestures, which run only when a UI test triggers them. Pass a handler no UI test triggers as a method reference, like `set: selection.select`, so drawing covers its line.
+These drawings can't check what they show, since SwiftUI leaves a view's accessibility tree empty when read from within its own process, so checks belong in the model's tests.
 
 ## UI Tests
 
-The UI tests drive the real pointer and keyboard and take minutes, so run only the ones a change touches, with `-only-testing:CaptivUITests/ContentViewUITests/<test>`, and leave the full suite to CI.
+Keep UI tests to what only the running app does: keys, pointer moves, clicks and drags, clicking an alert's buttons, and closing or quitting. Cover a new view state with a drawing in `ContentViewTests.swift` instead.
+Add a step to one of the existing tests rather than a new test, since each launch costs more than most steps.
+
+The UI tests drive the real pointer and keyboard, so run only the ones a change touches, with `-only-testing:CaptivUITests/ContentViewUITests/<test>`, and leave the full suite to CI.
 
 XCUITest queries match an identifier or a label, so find an element whose label repeats elsewhere, like the two "Sample rate" pop-ups, by identifier alone with `matching(NSPredicate(format: "identifier == '<id>'"))`.
