@@ -19,13 +19,6 @@ struct FullWindowPage<Picture: View, Overlay: View>: View {
   /// What the page shows over its picture, under the back button, which hides or shows on its own.
   @ViewBuilder let overlay: Overlay
 
-  /// Where the mouse was pressed on the picture, in screen coordinates, while it's held.
-  @State private var clickStart: NSPoint?
-
-  /// Where the pointer was last seen over the page, to tell when it really moves, since the page also hears of it
-  /// staying put, such as whenever what's under it changes.
-  @State private var pointerLocation: CGPoint?
-
   var body: some View {
     ZStack {
       Color.black
@@ -55,44 +48,19 @@ struct FullWindowPage<Picture: View, Overlay: View>: View {
         .opacity(0)
         .accessibilityHidden(true)
     }
-    .onContinuousHover { phase in
-      switch phase {
-      case .active(let location):
-        guard location != pointerLocation else { return }
-        pointerLocation = location
-        clickStart = nil
-        controls.show()
-      case .ended:
-        pointerLocation = nil
-        controls.pointerLeft()
-      }
-    }
-    .onChange(of: controls.pointerHides) {
-      NSCursor.setHiddenUntilMouseMoves(true)
-    }
+    .onContinuousHover(perform: controls.hover)
+    .onChange(of: controls.pointerHides) { NSCursor.setHiddenUntilMouseMoves(true) }
     .onAppear(perform: controls.show)
     .toolbar(removing: .title)
     .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     .environment(\.colorScheme, .dark)
   }
 
-  /// Shows or hides the controls when the mouse is pressed and released on the picture without moving, measured on
-  /// screen since dragging the window keeps the mouse still within it.
+  /// Tells the controls where the mouse is pressed and released on the picture, on screen, to show or hide them on a
+  /// click.
   private var clickGesture: some Gesture {
     DragGesture(minimumDistance: 0)
-      .onChanged { _ in
-        if clickStart == nil {
-          clickStart = NSEvent.mouseLocation
-        }
-      }
-      .onEnded { _ in
-        if let clickStart {
-          let end = NSEvent.mouseLocation
-          if hypot(end.x - clickStart.x, end.y - clickStart.y) < ControlsVisibility.clickTolerance {
-            controls.toggle()
-          }
-        }
-        clickStart = nil
-      }
+      .onChanged { _ in controls.press(at: NSEvent.mouseLocation) }
+      .onEnded { _ in controls.release(at: NSEvent.mouseLocation) }
   }
 }

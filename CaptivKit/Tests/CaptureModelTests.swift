@@ -297,6 +297,82 @@ private func makeModel(
   #expect(playback.played.last == Played(audio: "mic", video: "cam"))
 }
 
+@Test func startingWithAccessAllowedStartsMonitoring() async {
+  let playback = RecordingCapturePlayback()
+  let model = makeModel(playback: playback)
+  model.refresh()
+  await model.start()
+  #expect(model.isMonitoring)
+  #expect(!model.isConfirmingStart)
+  #expect(playback.played == [Played(audio: "mic", video: "cam")])
+}
+
+@Test func startingWithoutMicrophoneAccessAsksFirst() async {
+  let model = makeModel(microphoneAccess: FakeCaptureAccess(allowed: false))
+  model.refresh()
+  await model.start()
+  #expect(!model.isMonitoring)
+  #expect(model.isConfirmingStart)
+  #expect(!model.lacksCameraAccess)
+  #expect(model.lacksMicrophoneAccess)
+  #expect(model.missingAccessTitle == "No microphone access")
+  #expect(
+    model.accessSettingsURL.absoluteString
+      == "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+}
+
+@Test func startingWithoutCameraOrMicrophoneAccessAsksFirstForCamera() async {
+  let model = makeModel(
+    microphoneAccess: FakeCaptureAccess(allowed: false),
+    cameraAccess: FakeCaptureAccess(allowed: false))
+  model.refresh()
+  await model.start()
+  #expect(model.isConfirmingStart)
+  #expect(model.missingAccessTitle == "No camera or microphone access")
+  #expect(
+    model.accessSettingsURL.absoluteString
+      == "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
+}
+
+@Test func selectedCameraOrMicrophoneLacksAccessLikeTheInputs() async {
+  let model = makeModel(
+    audioInputs: FakeCaptureInputs(list: [], defaultID: nil),
+    videoInputs: FakeCaptureInputs(list: [], defaultID: nil),
+    microphoneAccess: FakeCaptureAccess(allowed: false),
+    cameraAccess: FakeCaptureAccess(allowed: false))
+  model.refresh()
+  await model.checkAccess()
+  #expect(!model.lacksCameraAccess)
+  #expect(!model.lacksMicrophoneAccess)
+  model.camera.select("cam")
+  model.microphone.select("mic")
+  await model.checkAccess()
+  #expect(model.lacksCameraAccess)
+  #expect(model.lacksMicrophoneAccess)
+}
+
+@Test func leavingMonitorStopsMonitoring() async {
+  let model = makeModel()
+  model.refresh()
+  await model.start()
+  model.leaveMonitor()
+  #expect(!model.isMonitoring)
+  #expect(!model.isConfirmingLeave)
+}
+
+@Test func leavingMonitorWhileRecordingAsksFirst() async {
+  let recorder = FakeRecorder()
+  let model = makeModel(recorder: recorder)
+  model.refresh()
+  await model.start()
+  model.toggleRecording()
+  model.leaveMonitor()
+  #expect(model.isMonitoring)
+  #expect(model.isRecording)
+  #expect(model.isConfirmingLeave)
+  #expect(recorder.calls == ["start"])
+}
+
 @Test func levelsStartSilent() {
   #expect(makeModel().levels == Array(repeating: 0, count: CaptureModel.levelCount))
 }

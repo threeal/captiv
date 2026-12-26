@@ -1,0 +1,101 @@
+import AppKit
+import SwiftUI
+import Testing
+
+@testable import CaptivKit
+
+/// Lets a shown view lay out and start its tasks.
+@MainActor private func settle(for duration: Duration = .milliseconds(200)) async {
+  try? await Task.sleep(for: duration)
+}
+
+/// Shows Captiv's window of the given model in its default size while the given action runs, letting it settle before
+/// and after.
+///
+/// It's drawn so that each state's view code runs, while what's drawn follows from the model, which its own tests
+/// check, since a view in a test can't be read back like the UI tests read the app.
+@MainActor private func show(
+  _ model: CaptureModel, controls: ControlsVisibility = ControlsVisibility(hideDelay: .seconds(60)),
+  while action: (NSWindow) async -> Void
+) async {
+  let window = NSWindow(
+    contentRect: NSRect(x: 0, y: 0, width: 960, height: 540),
+    styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+  window.isReleasedWhenClosed = false
+  window.contentView = NSHostingView(rootView: ContentView(model: model, controls: controls))
+  window.orderFront(nil)
+  await settle()
+  await action(window)
+  await settle()
+  window.close()
+}
+
+@MainActor @Test func setupWithoutInputsIsDrawn() async {
+  await show(makeStandInModel()) { _ in }
+}
+
+@MainActor @Test func setupWithEveryInputSelectedIsDrawn() async {
+  let model = makeStandInModel(
+    audioInputs: "Capture Card,MacBook Air Microphone",
+    videoInputs: "Capture Card,FaceTime HD Camera")
+  await show(model) { _ in
+    model.camera.select("FaceTime HD Camera")
+    model.microphone.select("MacBook Air Microphone")
+  }
+}
+
+@MainActor @Test func startingWithoutAccessAsksInASheet() async {
+  let model = makeStandInModel(audioInputs: "Capture Card", microphoneAccess: false)
+  await show(model) { window in
+    await model.start()
+    await settle()
+    #expect(window.attachedSheet != nil)
+  }
+}
+
+@MainActor @Test func monitorWithEveryInputWhileRecordingIsDrawn() async {
+  let model = makeStandInModel(
+    audioInputs: "Capture Card,MacBook Air Microphone",
+    videoInputs: "Capture Card,FaceTime HD Camera")
+  let controls = ControlsVisibility(hideDelay: .seconds(60))
+  await show(model, controls: controls) { _ in
+    model.camera.select("FaceTime HD Camera")
+    model.microphone.select("MacBook Air Microphone")
+    await model.start()
+    await settle()
+    controls.hide()
+    await settle()
+    controls.show()
+    model.toggleRecording()
+    await model.saveScreenshot()
+    // Long enough for the note on the saved screenshot to fade.
+    await settle(for: .seconds(2))
+  }
+}
+
+@MainActor @Test func monitorWithoutPictureOrMicrophoneAccessIsDrawn() async {
+  let model = makeStandInModel(audioInputs: "Capture Card", microphoneAccess: false)
+  let controls = ControlsVisibility(hideDelay: .seconds(60))
+  await show(model, controls: controls) { _ in
+    await model.checkAccess()
+    model.startMonitoring()
+    controls.show()
+  }
+}
+
+@MainActor @Test func leavingMonitorWhileRecordingAsksInASheet() async {
+  let model = makeStandInModel(audioInputs: "Capture Card")
+  await show(model) { window in
+    await model.start()
+    model.toggleRecording()
+    model.leaveMonitor()
+    await settle()
+    #expect(window.attachedSheet != nil)
+  }
+}
+
+@MainActor @Test func windowClosesWhileNotRecording() async {
+  await show(makeStandInModel(audioInputs: "Capture Card")) { window in
+    #expect(window.delegate?.windowShouldClose?(window) == true)
+  }
+}

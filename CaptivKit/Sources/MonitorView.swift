@@ -16,14 +16,16 @@ struct MonitorView: View {
   let model: CaptureModel
   let controls: ControlsVisibility
 
-  /// Where the camera preview is being dragged to, while the mouse is held on it.
-  @State private var draggedPlacement: CameraPlacement?
+  @State private var drag: CameraDrag
 
-  /// Whether leaving is waiting on the recording being stopped.
-  @State private var confirmingLeave = false
+  init(model: CaptureModel, controls: ControlsVisibility) {
+    self.model = model
+    self.controls = controls
+    _drag = State(initialValue: CameraDrag(model: model, controls: controls))
+  }
 
   var body: some View {
-    FullWindowPage(controls: controls, backTitle: "Settings", back: leave) {
+    FullWindowPage(controls: controls, backTitle: "Settings", back: model.leaveMonitor) {
       VideoPreviewView(preview: model.preview)
     } overlay: {
       videoStatus
@@ -60,7 +62,7 @@ struct MonitorView: View {
       .opacity(0)
       .accessibilityHidden(true)
     }
-    .confirmationDialog("Stop recording?", isPresented: $confirmingLeave) {
+    .confirmationDialog("Stop recording?", isPresented: Bindable(model).isConfirmingLeave) {
       Button("Stop Recording", role: .destructive, action: model.stopMonitoring)
     } message: {
       Text("Going back to settings stops the recording.")
@@ -93,15 +95,6 @@ struct MonitorView: View {
         sample: model.sampleMicrophoneLevel)
     }
   }
-
-  /// Stops monitoring, or asks first while recording, since that stops the recording too.
-  private func leave() {
-    if model.isRecording {
-      confirmingLeave = true
-    } else {
-      model.stopMonitoring()
-    }
-  }
 }
 
 extension MonitorView {
@@ -112,16 +105,15 @@ extension MonitorView {
       let picture = CameraPlacement.pictureFrame(
         aspectRatio: model.videoAspectRatio, in: proxy.size)
       let aspectRatio = model.cameraAspectRatio
-      let frame = (draggedPlacement ?? model.cameraPlacement).frame(
+      let frame = (drag.placement ?? model.cameraPlacement).frame(
         in: picture, aspectRatio: aspectRatio)
       VideoPreviewView(preview: model.cameraPreview)
         .clipShape(.rect(cornerRadius: 12))
         .contentShape(.rect)
         .pointerStyle(.grabIdle)
         .gesture(
-          placementGesture { start, translation in
-            start.moved(by: translation, in: picture, aspectRatio: aspectRatio)
-          }
+          placementGesture(
+            CameraDrag.Target(handle: .preview, picture: picture, aspectRatio: aspectRatio))
         )
         .overlay {
           // The corners only resize while the controls show, keeping them out of the way while playing.
@@ -131,10 +123,9 @@ extension MonitorView {
               .contentShape(.rect)
               .pointerStyle(.frameResize(position: corner.framePosition))
               .gesture(
-                placementGesture { start, translation in
-                  start.resized(
-                    dragging: corner, by: translation, in: picture, aspectRatio: aspectRatio)
-                }
+                placementGesture(
+                  CameraDrag.Target(
+                    handle: .corner(corner), picture: picture, aspectRatio: aspectRatio))
               )
               .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
           }
@@ -147,28 +138,11 @@ extension MonitorView {
     .ignoresSafeArea()
   }
 
-  /// Moves or resizes the camera preview through the given change from where it's placed as the mouse drags it, placing
-  /// it by the whole drag once released, or shows or hides the controls when it's released without moving, like a click
-  /// on the picture.
-  ///
-  /// The placement itself only changes once released, so each step of the drag starts from it.
-  private func placementGesture(
-    _ change: @escaping (CameraPlacement, CGSize) -> CameraPlacement
-  ) -> some Gesture {
+  /// Drags the given part of the camera preview as the mouse drags it.
+  private func placementGesture(_ target: CameraDrag.Target) -> some Gesture {
     DragGesture(minimumDistance: 0, coordinateSpace: .global)
-      .onChanged { value in
-        draggedPlacement = change(model.cameraPlacement, value.translation)
-      }
-      .onEnded { value in
-        if hypot(value.translation.width, value.translation.height)
-          < ControlsVisibility.clickTolerance
-        {
-          controls.toggle()
-        } else {
-          model.placeCamera(change(model.cameraPlacement, value.translation))
-        }
-        draggedPlacement = nil
-      }
+      .onChanged { drag.change(target, by: $0.translation) }
+      .onEnded { drag.end(target, by: $0.translation) }
   }
 }
 

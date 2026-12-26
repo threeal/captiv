@@ -111,6 +111,12 @@ public final class CaptureModel {
   /// ``stopMonitoring()``.
   public private(set) var isMonitoring = false
 
+  /// Whether ``start()`` waits on whether to start anyway without access that something selected lacks.
+  public var isConfirmingStart = false
+
+  /// Whether ``leaveMonitor()`` waits on whether to stop the recording, which leaving the monitor stops too.
+  public var isConfirmingLeave = false
+
   /// Whether the playing inputs are being recorded.
   public var isRecording: Bool {
     recordingStart != nil
@@ -322,6 +328,29 @@ public final class CaptureModel {
     hasCameraAccess == false && camera.selectedID != nil
   }
 
+  /// Whether the selected video input or camera lacks camera access.
+  public var lacksCameraAccess: Bool {
+    videoLacksAccess || cameraLacksAccess
+  }
+
+  /// Whether the selected audio input or microphone lacks microphone access.
+  public var lacksMicrophoneAccess: Bool {
+    audioLacksAccess || microphoneLacksAccess
+  }
+
+  /// Which access the selected inputs lack, such as "No camera or microphone access".
+  public var missingAccessTitle: String {
+    let lacking = [lacksCameraAccess ? "camera" : nil, lacksMicrophoneAccess ? "microphone" : nil]
+    return "No \(lacking.compactMap(\.self).joined(separator: " or ")) access"
+  }
+
+  /// The section of System Settings' Privacy & Security where the access the selected inputs lack is allowed: Camera
+  /// while they lack camera access, and Microphone otherwise.
+  public var accessSettingsURL: URL {
+    let section = lacksCameraAccess ? "Privacy_Camera" : "Privacy_Microphone"
+    return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(section)")!
+  }
+
   @ObservationIgnored private var playing = PlayingInputs()
 
   @ObservationIgnored private var player = PlayerInputs()
@@ -470,6 +499,17 @@ public final class CaptureModel {
     updatePlayerInputs()
   }
 
+  /// Asks for the access the selected inputs need, then starts monitoring, or first asks whether to start anyway while
+  /// something selected lacks it.
+  public func start() async {
+    await checkAccess()
+    if lacksCameraAccess || lacksMicrophoneAccess {
+      isConfirmingStart = true
+    } else {
+      startMonitoring()
+    }
+  }
+
   /// Plays each selected input, camera and microphone whose access is allowed, until ``stopMonitoring()``.
   ///
   /// Access isn't asked for here, so ``checkAccess()`` comes first, to know before starting what can't play.
@@ -485,6 +525,15 @@ public final class CaptureModel {
     notice = nil
     updatePlayback()
     updatePlayerInputs()
+  }
+
+  /// Stops monitoring, or first asks whether to while recording, since that stops the recording too.
+  public func leaveMonitor() {
+    if isRecording {
+      isConfirmingLeave = true
+    } else {
+      stopMonitoring()
+    }
   }
 
   /// Lists the audio and video inputs and the cameras again, selects the saved input of each, or its default when none

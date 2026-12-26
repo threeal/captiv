@@ -9,16 +9,6 @@ import SwiftUI
 /// in a column of limited width in the middle of the window, scrolling when they don't fit. Each group holds its input
 /// picker and its mode, choosable even while its access isn't allowed.
 struct CaptureSetupView: View {
-  /// The Camera section of System Settings' Privacy & Security.
-  private static let cameraSettingsURL = URL(
-    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
-  )!
-
-  /// The Microphone section of System Settings' Privacy & Security.
-  private static let microphoneSettingsURL = URL(
-    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
-  )!
-
   /// How wide, in points, the settings' column grows at most.
   private static let maxColumnWidth: CGFloat = 640
 
@@ -26,9 +16,6 @@ struct CaptureSetupView: View {
 
   /// How wide the page is, to keep the settings' column in its middle.
   @State private var width: CGFloat = 0
-
-  /// Whether Start is waiting on whether to start without access that something selected lacks.
-  @State private var confirmingStart = false
 
   @Environment(\.openURL) private var openURL
 
@@ -67,49 +54,19 @@ struct CaptureSetupView: View {
     .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
-        Button("Start", systemImage: "play.fill", action: start)
+        Button("Start", systemImage: "play.fill") { Task { await model.start() } }
           .labelStyle(.titleAndIcon)
           .buttonStyle(.glassProminent)
           .keyboardShortcut(.defaultAction)
       }
     }
-    .alert(accessAlertTitle, isPresented: $confirmingStart) {
-      Button("Open System Settings") {
-        openURL(lacksCameraAccess ? Self.cameraSettingsURL : Self.microphoneSettingsURL)
-      }
+    .alert(model.missingAccessTitle, isPresented: Bindable(model).isConfirmingStart) {
+      Button("Open System Settings") { openURL(model.accessSettingsURL) }
       Button("Start Anyway", action: model.startMonitoring)
       Button("Cancel", role: .cancel) {}
     } message: {
       Text("Inputs that need it won't play or record until it's allowed in System Settings.")
     }
-  }
-
-  /// Asks for the access the selected inputs need, then starts monitoring, or first says what's selected without it.
-  private func start() {
-    Task {
-      await model.checkAccess()
-      if lacksCameraAccess || lacksMicrophoneAccess {
-        confirmingStart = true
-      } else {
-        model.startMonitoring()
-      }
-    }
-  }
-
-  /// Whether the selected video input or camera lacks camera access.
-  private var lacksCameraAccess: Bool {
-    model.videoLacksAccess || model.cameraLacksAccess
-  }
-
-  /// Whether the selected audio input or microphone lacks microphone access.
-  private var lacksMicrophoneAccess: Bool {
-    model.audioLacksAccess || model.microphoneLacksAccess
-  }
-
-  /// Which access the selected inputs lack, such as "No camera or microphone access".
-  private var accessAlertTitle: String {
-    let lacking = [lacksCameraAccess ? "camera" : nil, lacksMicrophoneAccess ? "microphone" : nil]
-    return "No \(lacking.compactMap(\.self).joined(separator: " or ")) access"
   }
 
   private var videoSection: some View {
@@ -232,8 +189,7 @@ private struct InputPicker: View {
   let selection: InputSelection
 
   var body: some View {
-    Picker(title, selection: Binding(get: { selection.selectedID }, set: { selection.select($0) }))
-    {
+    Picker(title, selection: Binding(get: { selection.selectedID }, set: selection.select)) {
       Text("None").tag(String?.none)
       Divider()
       ForEach(selection.pickableInputs) { input in
