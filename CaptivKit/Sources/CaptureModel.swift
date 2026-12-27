@@ -10,6 +10,9 @@ import Observation
 /// The inputs, the camera and its placement, the mode chosen for each input and camera, and the recording quality are
 /// kept between sessions in the given settings store, saved as they're chosen and restored by ``refresh()``.
 ///
+/// Each recording gets a folder of its own, holding the console's file, the player's file, and its info, which keeps
+/// what the files can't tell, such as how to line them up in time.
+///
 /// Nothing plays until ``startMonitoring()``, and then neither kind plays without its access allowed: microphone access
 /// for audio and camera access for video.
 @Observable
@@ -373,6 +376,18 @@ public final class CaptureModel {
   /// The size of the player's file, in bytes, as of the last sample, kept once it stops growing.
   @ObservationIgnored private var playerBytes: Int64 = 0
 
+  /// The current recording's folder among the recordings.
+  @ObservationIgnored private var recordingFolder = ""
+
+  /// When the console's file of the current recording captured its first frame or sample, read once it stops.
+  @ObservationIgnored private var consoleStart: Date?
+
+  /// When the player's file of the current recording captured its first frame or sample, read once it stops.
+  @ObservationIgnored private var playerStart: Date?
+
+  /// How the camera showed as the current recording started, or nil when it wasn't recorded.
+  @ObservationIgnored private var recordingCamera: RecordingInfo.Camera?
+
   /// The video input ``videoModes`` were listed for, so they're only listed again when another one is selected.
   @ObservationIgnored private var videoModesInputID: String?
 
@@ -385,6 +400,7 @@ public final class CaptureModel {
   private let playerPlayback: any PlayerPlayback
   private let recorder: any CaptureRecorder
   private let playerRecorder: any CaptureRecorder
+  private let recordingInfo: any RecordingInfoSaver
   private let screenshots: any ScreenshotSaver
   private let levelSource: any AudioLevelSource
   private let microphoneLevelSource: any AudioLevelSource
@@ -407,6 +423,7 @@ public final class CaptureModel {
     playerPlayback: any PlayerPlayback,
     recorder: any CaptureRecorder,
     playerRecorder: any CaptureRecorder,
+    recordingInfo: any RecordingInfoSaver,
     screenshots: any ScreenshotSaver,
     preview: any VideoPreview,
     cameraPreview: any VideoPreview,
@@ -427,6 +444,7 @@ public final class CaptureModel {
     self.playerPlayback = playerPlayback
     self.recorder = recorder
     self.playerRecorder = playerRecorder
+    self.recordingInfo = recordingInfo
     self.screenshots = screenshots
     self.preview = preview
     self.cameraPreview = cameraPreview
@@ -740,26 +758,35 @@ public final class CaptureModel {
 
   /// Starts recording while not recording, or stops recording while recording.
   ///
-  /// The playing inputs are recorded into one file, and the showing camera into another, named after the first with
-  /// "-player" added, each only when there's something to record. Nothing starts while neither is, noting why.
+  /// The playing inputs are recorded into "console", and the player's camera and microphone into "player", each only
+  /// when there's something to record, both in a folder named after the time it started, such as
+  /// "Captiv/2026-12-13-21-04-11-482". Nothing starts while neither is, noting why.
   public func toggleRecording() {
     if isRecording {
       stopRecording()
       return
     }
     let start = Date()
-    let name = captureFileName(at: start)
+    let folder = "Captiv/\(captureTimestamp(at: start))"
     let quality = Double(recordingQuality) / 100
     if playing.audioID != nil || playing.videoID != nil {
-      recorder.startRecording(named: name, quality: quality)
+      recorder.startRecording(at: "\(folder)/console", quality: quality)
       isRecordingInputs = true
     }
     if player.cameraID != nil || player.microphoneID != nil {
-      playerRecorder.startRecording(named: "\(name)-player", quality: quality)
+      playerRecorder.startRecording(at: "\(folder)/player", quality: quality)
       isRecordingPlayer = true
     }
     if isRecordingInputs || isRecordingPlayer {
       recordingStart = start
+      recordingFolder = folder
+      consoleStart = nil
+      playerStart = nil
+      if player.cameraID != nil {
+        recordingCamera = RecordingInfo.Camera(placement: cameraPlacement, mirrored: mirrorsCamera)
+      } else {
+        recordingCamera = nil
+      }
       inputsBytes = 0
       playerBytes = 0
       recordedBytes = 0
@@ -797,6 +824,7 @@ public final class CaptureModel {
       if let bytes = recorder.recordedBytes() {
         inputsBytes = bytes
       } else {
+        consoleStart = recorder.recordingStart()
         isRecordingInputs = false
       }
     }
@@ -804,6 +832,7 @@ public final class CaptureModel {
       if let bytes = playerRecorder.recordedBytes() {
         playerBytes = bytes
       } else {
+        playerStart = playerRecorder.recordingStart()
         isRecordingPlayer = false
       }
     }
@@ -966,6 +995,7 @@ public final class CaptureModel {
   /// Stops the inputs' file, if it's recording, ending the recording once the camera's isn't either.
   private func stopRecordingInputs() {
     guard isRecordingInputs else { return }
+    consoleStart = recorder.recordingStart()
     recorder.stopRecording()
     isRecordingInputs = false
     endRecordingIfDone()
@@ -974,14 +1004,31 @@ public final class CaptureModel {
   /// Stops the player's file, if it's recording, ending the recording once the inputs' isn't either.
   private func stopRecordingPlayer() {
     guard isRecordingPlayer else { return }
+    playerStart = playerRecorder.recordingStart()
     playerRecorder.stopRecording()
     isRecordingPlayer = false
     endRecordingIfDone()
   }
 
   private func endRecordingIfDone() {
-    if !isRecordingInputs && !isRecordingPlayer {
-      recordingStart = nil
+    guard !isRecordingInputs && !isRecordingPlayer, let start = recordingStart else { return }
+    recordingStart = nil
+    saveRecordingInfo(startedAt: start)
+  }
+
+  /// Saves the info of the recording that started at the given time into its folder, keeping each file's start as
+  /// seconds after it, or before it for a first frame or sample already on its way, and leaving out a file that captured nothing, since it's removed. Nothing is saved when neither
+  /// captured anything.
+  private func saveRecordingInfo(startedAt start: Date) {
+    let info = RecordingInfo(
+      startedAt: start,
+      console: consoleStart.map { RecordingInfo.Console(start: $0.timeIntervalSince(start)) },
+      player: playerStart.map {
+        RecordingInfo.Player(start: $0.timeIntervalSince(start), camera: recordingCamera)
+      }
+    )
+    if info.console != nil || info.player != nil {
+      recordingInfo.save(info, inFolder: recordingFolder)
     }
   }
 }

@@ -4,7 +4,7 @@ import CaptivKit
 import CoreImage
 
 /// Captures from a real audio and video input, plays the audio through the Mac's default output, shows the video,
-/// reports the audio's level, records both into a movie in the Movies folder, and saves screenshots of the video into
+/// reports the audio's level, records both into a movie under the Movies folder, and saves screenshots of the video into
 /// the Pictures folder.
 ///
 /// The video and audio are captured in separate sessions, each started and stopped on its own, so the picture shows
@@ -60,7 +60,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     previewView
   }
 
-  public func startRecording(named name: String, quality: Double) {
+  public func startRecording(at path: String, quality: Double) {
     queue.async {
       let video = self.videoInput.flatMap { input in
         self.videoSession.synchronizationClock.map {
@@ -72,7 +72,7 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
           (input.device.activeFormat.formatDescription, $0)
         }
       }
-      let url = userFileURL(in: "Movies", named: "\(name).mov")
+      let url = userFileURL(in: "Movies", named: "\(path).mov")
       self.recorder.start(url: url, video: video, audio: audio, quality: quality)
     }
   }
@@ -85,6 +85,10 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
 
   public func recordedBytes() -> Int64? {
     recorder.recordedBytes()
+  }
+
+  public func recordingStart() -> Date? {
+    recorder.recordingStart()
   }
 
   /// Saves the newest video frame at its full size as a PNG, away from the main thread since encoding takes a moment.

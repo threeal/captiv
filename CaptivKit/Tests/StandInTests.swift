@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import CaptivKit
@@ -49,11 +50,17 @@ import Testing
   #expect(FixedCaptureAccess(allowed: false).currentAccess() == false)
 }
 
-@Test func inertRecorderReportsAnEmptyRecording() {
+@Test func inertRecorderReportsAnEmptyRecordingThatNeverStarts() {
   let recorder = InertRecorder()
-  recorder.startRecording(named: "captiv-2026-12-13-21-04-11-482", quality: 0.95)
+  recorder.startRecording(at: "Captiv/2026-12-13-21-04-11-482/console", quality: 0.95)
   #expect(recorder.recordedBytes() == 0)
+  #expect(recorder.recordingStart() == nil)
   recorder.stopRecording()
+}
+
+@Test func inertRecordingInfoSaverKeepsNothing() {
+  InertRecordingInfoSaver().save(
+    RecordingInfo(startedAt: Date()), inFolder: "Captiv/2026-12-13-21-04-11-482")
 }
 
 @Test func inertScreenshotSaverReportsSaved() async {

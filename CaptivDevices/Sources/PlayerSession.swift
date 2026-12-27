@@ -3,7 +3,7 @@ import AppKit
 import CaptivKit
 
 /// Shows a real camera and captures a real microphone without playing it, in their own capture session, apart from
-/// ``CaptureSession``'s, filling the view it's shown in, and records both into a movie of their own in the Movies folder.
+/// ``CaptureSession``'s, filling the view it's shown in, and records both into a movie of their own under the Movies folder.
 ///
 /// Recording receives the frames through a data output that stays in the session and keeps delivering even while not
 /// recording, since enabling one on a running session reconfigures it and blanks the preview.
@@ -81,7 +81,7 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
     connection.isVideoMirrored = mirrorsPreview
   }
 
-  public func startRecording(named name: String, quality: Double) {
+  public func startRecording(at path: String, quality: Double) {
     queue.async {
       let video = self.input.flatMap { input in
         self.session.synchronizationClock.map {
@@ -93,7 +93,7 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
           (input.device.activeFormat.formatDescription, $0)
         }
       }
-      let url = userFileURL(in: "Movies", named: "\(name).mov")
+      let url = userFileURL(in: "Movies", named: "\(path).mov")
       self.recorder.start(url: url, video: video, audio: audio, quality: quality)
     }
   }
@@ -106,6 +106,10 @@ public nonisolated final class PlayerSession: PlayerPlayback, CaptureRecorder, V
 
   public func recordedBytes() -> Int64? {
     recorder.recordedBytes()
+  }
+
+  public func recordingStart() -> Date? {
+    recorder.recordingStart()
   }
 
   @MainActor public func makeView() -> NSView {
