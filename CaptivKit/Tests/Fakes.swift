@@ -1,3 +1,5 @@
+import Foundation
+
 @testable import CaptivKit
 
 final class FakeCaptureInputs: CaptureInputProvider {
@@ -94,17 +96,18 @@ final class RecordingPlayerPlayback: PlayerPlayback {
   }
 }
 
-/// Records which calls it got and the name and quality each recording started with, and reports the given size, or
-/// nil to act as if the recording ended on its own.
+/// Records which calls it got and the path and quality each recording started with, and reports the given size, or
+/// nil to act as if the recording ended on its own, and the given start.
 final class FakeRecorder: CaptureRecorder {
   private(set) var calls: [String] = []
-  private(set) var names: [String] = []
+  private(set) var paths: [String] = []
   private(set) var qualities: [Double] = []
   var bytes: Int64? = 0
+  var start: Date?
 
-  func startRecording(named name: String, quality: Double) {
+  func startRecording(at path: String, quality: Double) {
     calls.append("start")
-    names.append(name)
+    paths.append(path)
     qualities.append(quality)
   }
 
@@ -114,6 +117,19 @@ final class FakeRecorder: CaptureRecorder {
 
   func recordedBytes() -> Int64? {
     bytes
+  }
+
+  func recordingStart() -> Date? {
+    start
+  }
+}
+
+/// Keeps each recording's info it was asked to save, along with its folder.
+final class MemoryRecordingInfoSaver: RecordingInfoSaver {
+  private(set) var saved: [(info: RecordingInfo, folder: String)] = []
+
+  func save(_ info: RecordingInfo, inFolder path: String) {
+    saved.append((info, path))
   }
 }
 

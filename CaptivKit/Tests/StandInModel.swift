@@ -17,6 +17,7 @@ func makeStandInModel(
     playerPlayback: BlankPlayerPlayback(),
     recorder: InertRecorder(),
     playerRecorder: InertRecorder(),
+    recordingInfo: InertRecordingInfoSaver(),
     screenshots: InertScreenshotSaver(),
     preview: BlankVideoPreview(),
     cameraPreview: BlankVideoPreview(),

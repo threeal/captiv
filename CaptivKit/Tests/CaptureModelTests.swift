@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import CaptivKit
@@ -20,6 +21,7 @@ private func makeModel(
   playerPlayback: RecordingPlayerPlayback = RecordingPlayerPlayback(),
   recorder: FakeRecorder = FakeRecorder(),
   playerRecorder: FakeRecorder = FakeRecorder(),
+  recordingInfo: MemoryRecordingInfoSaver = MemoryRecordingInfoSaver(),
   screenshots: FakeScreenshotSaver = FakeScreenshotSaver(),
   levels: any AudioLevelSource = FixedAudioLevel(decibels: nil),
   microphoneLevels: any AudioLevelSource = FixedAudioLevel(decibels: nil),
@@ -39,6 +41,7 @@ private func makeModel(
     playerPlayback: playerPlayback,
     recorder: recorder,
     playerRecorder: playerRecorder,
+    recordingInfo: recordingInfo,
     screenshots: screenshots,
     preview: BlankVideoPreview(),
     cameraPreview: BlankVideoPreview(),
@@ -1397,25 +1400,73 @@ private func makeModelWithCameraModes(
   #expect(playerPlayback.shown == [Shown(camera: "cam", mode: "small")])
 }
 
-@Test func recordingAlsoRecordsPlayerIntoMatchingFile() async throws {
+@Test func recordingRecordsConsoleAndPlayerIntoOneFolderWithItsInfo() async throws {
   let recorder = FakeRecorder()
   let playerRecorder = FakeRecorder()
-  let model = makeModel(recorder: recorder, playerRecorder: playerRecorder)
+  let recordingInfo = MemoryRecordingInfoSaver()
+  let model = makeModel(
+    recorder: recorder, playerRecorder: playerRecorder, recordingInfo: recordingInfo)
   model.refresh()
   await model.checkAccess()
   model.startMonitoring()
   model.camera.select("cam")
+  model.mirrorCamera(false)
+  model.placeCamera(CameraPlacement(x: 0, y: 0.5, width: 0.4))
   model.selectRecordingQuality(40)
   model.toggleRecording()
-  let name = captureFileName(at: try #require(model.recordingStart))
-  #expect(recorder.names == [name])
-  #expect(playerRecorder.names == ["\(name)-player"])
+  let start = try #require(model.recordingStart)
+  let folder = "Captiv/\(captureTimestamp(at: start))"
+  #expect(recorder.paths == ["\(folder)/console"])
+  #expect(playerRecorder.paths == ["\(folder)/player"])
   #expect(recorder.qualities == [0.4])
   #expect(playerRecorder.qualities == [0.4])
+  recorder.start = start.addingTimeInterval(0.25)
+  playerRecorder.start = start.addingTimeInterval(0.5)
+  // Moving the camera once recording keeps the placement it started with.
+  model.placeCamera(.standard)
   model.toggleRecording()
   #expect(!model.isRecording)
   #expect(recorder.calls == ["start", "stop"])
   #expect(playerRecorder.calls == ["start", "stop"])
+  #expect(recordingInfo.saved.map(\.folder) == [folder])
+  #expect(
+    recordingInfo.saved.map(\.info) == [
+      RecordingInfo(
+        startedAt: start,
+        console: RecordingInfo.Console(start: 0.25),
+        player: RecordingInfo.Player(
+          start: 0.5,
+          camera: RecordingInfo.Camera(
+            placement: CameraPlacement(x: 0, y: 0.5, width: 0.4), mirrored: false)
+        )
+      )
+    ])
+}
+
+@Test func recordingInfoLeavesOutFilesThatCapturedNothing() async throws {
+  let recorder = FakeRecorder()
+  let playerRecorder = FakeRecorder()
+  let recordingInfo = MemoryRecordingInfoSaver()
+  let model = makeModel(
+    recorder: recorder, playerRecorder: playerRecorder, recordingInfo: recordingInfo)
+  model.refresh()
+  await model.checkAccess()
+  model.startMonitoring()
+  model.camera.select("cam")
+  model.toggleRecording()
+  model.toggleRecording()
+  #expect(recordingInfo.saved.isEmpty)
+  model.toggleRecording()
+  let start = try #require(model.recordingStart)
+  playerRecorder.start = start.addingTimeInterval(0.5)
+  model.toggleRecording()
+  #expect(
+    recordingInfo.saved.map(\.info) == [
+      RecordingInfo(
+        startedAt: start,
+        player: RecordingInfo.Player(
+          start: 0.5, camera: RecordingInfo.Camera(placement: .standard, mirrored: true)))
+    ])
 }
 
 @Test func cameraAloneCanBeRecorded() async {
@@ -1438,15 +1489,20 @@ private func makeModelWithCameraModes(
   #expect(playerRecorder.calls == ["start"])
 }
 
-@Test func recordingSizeIsBothFilesTogetherKeepingOneThatEnded() async {
+@Test func recordingSizeIsBothFilesTogetherKeepingOneThatEnded() async throws {
   let recorder = FakeRecorder()
   let playerRecorder = FakeRecorder()
-  let model = makeModel(recorder: recorder, playerRecorder: playerRecorder)
+  let recordingInfo = MemoryRecordingInfoSaver()
+  let model = makeModel(
+    recorder: recorder, playerRecorder: playerRecorder, recordingInfo: recordingInfo)
   model.refresh()
   await model.checkAccess()
   model.startMonitoring()
   model.camera.select("cam")
   model.toggleRecording()
+  let start = try #require(model.recordingStart)
+  recorder.start = start.addingTimeInterval(0.25)
+  playerRecorder.start = start.addingTimeInterval(0.5)
   recorder.bytes = 2048
   playerRecorder.bytes = 1024
   model.sampleRecording()
@@ -1460,6 +1516,8 @@ private func makeModelWithCameraModes(
   model.sampleRecording()
   #expect(!model.isRecording)
   #expect(playerRecorder.calls == ["start"])
+  #expect(recordingInfo.saved.map(\.info.console) == [RecordingInfo.Console(start: 0.25)])
+  #expect(recordingInfo.saved.map(\.info.player?.start) == [0.5])
 }
 
 @Test func lostCameraStopsOnlyItsFile() async {
@@ -1557,18 +1615,23 @@ private func makeModelWithCameraModes(
   #expect(!model.microphoneLacksAccess)
 }
 
-@Test func microphoneAloneIsRecordedIntoThePlayersFile() async {
+@Test func microphoneAloneIsRecordedIntoThePlayersFileWithoutCamera() async throws {
   let playerRecorder = FakeRecorder()
-  let model = makeModel(playerRecorder: playerRecorder)
+  let recordingInfo = MemoryRecordingInfoSaver()
+  let model = makeModel(playerRecorder: playerRecorder, recordingInfo: recordingInfo)
   model.refresh()
   await model.checkAccess()
   model.startMonitoring()
   model.microphone.select("mic")
   model.toggleRecording()
   #expect(playerRecorder.calls == ["start"])
+  let start = try #require(model.recordingStart)
+  playerRecorder.start = start.addingTimeInterval(0.5)
   model.microphone.select(nil)
   #expect(playerRecorder.calls == ["start", "stop"])
   #expect(model.isRecording)
+  model.toggleRecording()
+  #expect(recordingInfo.saved.map(\.info.player) == [RecordingInfo.Player(start: 0.5)])
 }
 
 @Test func lostCameraKeepsPlayersFileWhileMicrophoneRecords() async {
