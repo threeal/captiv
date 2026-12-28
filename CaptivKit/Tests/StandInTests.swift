@@ -58,6 +58,16 @@ import Testing
   recorder.stopRecording()
 }
 
+@Test func sampleRecordingsListAFewThatCanOnlyBeDeleted() {
+  let recordings = SampleRecordings()
+  let names = recordings.folders().map(\.name)
+  #expect(names.count == 2)
+  recordings.open(["console.mov"], inFolder: names[0])
+  recordings.reveal(folder: names[0])
+  recordings.delete(folder: names[0])
+  #expect(recordings.folders().map(\.name) == [names[1]])
+}
+
 @Test func inertRecordingInfoSaverKeepsNothing() {
   InertRecordingInfoSaver().save(
     RecordingInfo(startedAt: Date()), inFolder: "Captiv/2026-12-13-21-04-11-482")

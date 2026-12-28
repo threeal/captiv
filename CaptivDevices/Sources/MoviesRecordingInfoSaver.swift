@@ -1,12 +1,12 @@
 import CaptivKit
 import Foundation
 
-/// Keeps a recording's info as `recording.json` in the recording's folder under the Movies folder, next to its files.
+/// Keeps a recording's info as JSON in the recording's folder under the Movies folder, next to its files.
 public struct MoviesRecordingInfoSaver: RecordingInfoSaver {
   public init() {}
 
   public func save(_ info: RecordingInfo, inFolder path: String) {
-    let url = userFileURL(in: "Movies", named: "\(path)/recording.json")
+    let url = userFileURL(in: "Movies", named: "\(path)/\(RecordingInfo.fileName)")
     guard let data = try? info.jsonData() else { return }
     try? FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
