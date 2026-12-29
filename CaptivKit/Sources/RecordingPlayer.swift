@@ -5,8 +5,9 @@ import Observation
 /// the camera on it, placed and mirrored as the recording's info says, both kept in step on one timeline. Without the
 /// console's picture, the camera sits on an empty screen of the console's usual shape, like a stream without a picture.
 ///
-/// It starts paused at the beginning once its movies load. Playing stops at the end, and playing again from there
-/// starts over. It tracks the recent levels of each movie's sound while playing, falling silent while paused.
+/// The camera starts where the info places it and can be moved from there, without changing the info. It starts paused
+/// at the beginning once its movies load. Playing stops at the end, and playing again from there starts over. It tracks
+/// the recent levels of each movie's sound while playing, falling silent while paused.
 @Observable
 public final class RecordingPlayer {
   /// The shape of the empty screen the camera sits on without the console's picture: the console's usual 16:9.
@@ -34,6 +35,9 @@ public final class RecordingPlayer {
 
   /// The recent levels of the player's sound, like ``consoleLevels``.
   public private(set) var playerLevels = AudioLevels.silent
+
+  /// Where the camera was moved to, if it was.
+  private var movedCameraPlacement: CameraPlacement?
 
   /// The time on the timeline playing last started from or stopped at.
   private var anchorTime: TimeInterval = 0
@@ -77,9 +81,10 @@ public final class RecordingPlayer {
     consoleAspectRatio ?? Self.emptyScreenAspectRatio
   }
 
-  /// Where the camera sits on the screen, or nil when the recording has no camera.
+  /// Where the camera sits on the screen, where it was moved to or else where the info places it, or nil when the
+  /// recording has no camera.
   public var cameraPlacement: CameraPlacement? {
-    recording.info.player?.camera?.placement
+    movedCameraPlacement ?? recording.info.player?.camera?.placement
   }
 
   /// Whether the console's movie is loaded and has sound.
@@ -110,6 +115,11 @@ public final class RecordingPlayer {
     timeline = RecordingTimeline(info: recording.info, movies: movies)
     playback.mirrorPlayer(recording.info.player?.camera?.mirrored ?? false)
     pause(at: 0)
+  }
+
+  /// Moves the camera to the given placement, for as long as this plays the recording.
+  public func placeCamera(_ placement: CameraPlacement) {
+    movedCameraPlacement = placement
   }
 
   /// Pauses while playing, or plays while paused, starting over once at the end.

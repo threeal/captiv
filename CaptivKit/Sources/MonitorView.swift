@@ -10,9 +10,6 @@ import SwiftUI
 /// The camera preview moves by dragging it, and resizes by dragging its corners while the controls show.
 /// Pressing R starts or stops recording, and pressing S saves a screenshot.
 struct MonitorView: View {
-  /// How large, in points, each corner of the camera preview that resizes it is.
-  private static let cornerSize = 20.0
-
   let model: CaptureModel
   let controls: ControlsVisibility
 
@@ -21,7 +18,7 @@ struct MonitorView: View {
   init(model: CaptureModel, controls: ControlsVisibility) {
     self.model = model
     self.controls = controls
-    _drag = State(initialValue: CameraDrag(model: model, controls: controls))
+    _drag = State(initialValue: CameraDrag(place: model.placeCamera, controls: controls))
   }
 
   var body: some View {
@@ -98,70 +95,14 @@ struct MonitorView: View {
 }
 
 extension MonitorView {
-  /// The camera in its picture's shape, placed on the video input's picture, or on the whole window while that isn't
-  /// showing, following the mouse while it's dragged.
+  /// The camera placed on the video input's picture, or on the whole window while that isn't showing.
   private var cameraPreview: some View {
     GeometryReader { proxy in
-      let picture = CameraPlacement.pictureFrame(
-        aspectRatio: model.videoAspectRatio, in: proxy.size)
-      let aspectRatio = model.cameraAspectRatio
-      let frame = (drag.placement ?? model.cameraPlacement).frame(
-        in: picture, aspectRatio: aspectRatio)
-      VideoPreviewView(preview: model.cameraPreview)
-        .clipShape(.rect(cornerRadius: 12))
-        .contentShape(.rect)
-        .pointerStyle(.grabIdle)
-        .gesture(
-          placementGesture(
-            CameraDrag.Target(handle: .preview, picture: picture, aspectRatio: aspectRatio))
-        )
-        .overlay {
-          // The corners only resize while the controls show, keeping them out of the way while playing.
-          ForEach(controls.isVisible ? CameraPlacement.Corner.allCases : [], id: \.self) { corner in
-            Color.clear
-              .frame(width: Self.cornerSize, height: Self.cornerSize)
-              .contentShape(.rect)
-              .pointerStyle(.frameResize(position: corner.framePosition))
-              .gesture(
-                placementGesture(
-                  CameraDrag.Target(
-                    handle: .corner(corner), picture: picture, aspectRatio: aspectRatio))
-              )
-              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
-          }
-        }
-        .accessibilityElement()
-        .accessibilityIdentifier("Camera preview")
-        .frame(width: frame.width, height: frame.height)
-        .position(x: frame.midX, y: frame.midY)
+      PlacedCameraView(
+        preview: model.cameraPreview, placement: model.cameraPlacement,
+        picture: CameraPlacement.pictureFrame(aspectRatio: model.videoAspectRatio, in: proxy.size),
+        aspectRatio: model.cameraAspectRatio, drag: drag, controls: controls)
     }
     .ignoresSafeArea()
-  }
-
-  /// Drags the given part of the camera preview as the mouse drags it.
-  private func placementGesture(_ target: CameraDrag.Target) -> some Gesture {
-    DragGesture(minimumDistance: 0, coordinateSpace: .global)
-      .onChanged { drag.change(target, by: $0.translation) }
-      .onEnded { drag.end(target, by: $0.translation) }
-  }
-}
-
-extension CameraPlacement.Corner {
-  fileprivate var alignment: Alignment {
-    switch self {
-    case .topLeading: .topLeading
-    case .topTrailing: .topTrailing
-    case .bottomLeading: .bottomLeading
-    case .bottomTrailing: .bottomTrailing
-    }
-  }
-
-  fileprivate var framePosition: FrameResizePosition {
-    switch self {
-    case .topLeading: .topLeading
-    case .topTrailing: .topTrailing
-    case .bottomLeading: .bottomLeading
-    case .bottomTrailing: .bottomTrailing
-    }
   }
 }

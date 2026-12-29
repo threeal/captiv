@@ -3,10 +3,11 @@ import SwiftUI
 /// A recording playing filling the window, on a ``FullWindowPage`` going back to the recordings: the console's movie as
 /// the picture and the player's movie as the camera on it, or on an empty screen without the console's.
 ///
-/// The levels of the console's sound and the player's microphone show at the top for each movie with sound, whether or
-/// not the controls do, as they do on the monitor while recording. The controls hold a button playing or pausing, the
-/// time played and the length, and a slider moving through the recording. Space also plays or pauses, and the left and
-/// right arrow keys skip back and forward.
+/// The camera moves by dragging it, and resizes by dragging its corners while the controls show, as on the monitor. The
+/// levels of the console's sound and the player's microphone show at the top for each movie with sound, whether or not
+/// the controls do, as they do on the monitor while recording. The controls hold a button playing or pausing, the time
+/// played and the length, and a slider moving through the recording. Space also plays or pauses, and the left and right
+/// arrow keys skip back and forward.
 struct RecordingPlayerView: View {
   /// How often, in seconds, the time played and the slider follow playing.
   private static let refreshInterval = 0.25
@@ -15,10 +16,20 @@ struct RecordingPlayerView: View {
   let controls: ControlsVisibility
   let back: () -> Void
 
+  @State private var drag: CameraDrag
+
+  init(player: RecordingPlayer, controls: ControlsVisibility, back: @escaping () -> Void) {
+    self.player = player
+    self.controls = controls
+    self.back = back
+    _drag = State(initialValue: CameraDrag(place: player.placeCamera, controls: controls))
+  }
+
   var body: some View {
     FullWindowPage(controls: controls, backTitle: "Recordings", back: back) {
       pictures
     } overlay: {
+      camera
       levels
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .padding([.top, .horizontal], 12)
@@ -68,20 +79,25 @@ struct RecordingPlayerView: View {
     }
   }
 
-  /// The console's picture, or an empty screen without it, with the camera on it.
+  /// The console's picture, or an empty screen without it, which the camera sits on.
   private var pictures: some View {
-    GeometryReader { proxy in
+    Group {
       if player.consoleAspectRatio != nil {
         VideoPreviewView(preview: player.consolePreview)
       }
+    }
+    .ignoresSafeArea()
+  }
+
+  /// The camera placed on the screen, over the picture so dragging it doesn't drag the window.
+  private var camera: some View {
+    GeometryReader { proxy in
       if let cameraAspectRatio = player.cameraAspectRatio, let placement = player.cameraPlacement {
-        let picture = CameraPlacement.pictureFrame(
-          aspectRatio: player.screenAspectRatio, in: proxy.size)
-        let frame = placement.frame(in: picture, aspectRatio: cameraAspectRatio)
-        VideoPreviewView(preview: player.playerPreview)
-          .clipShape(.rect(cornerRadius: 12))
-          .frame(width: frame.width, height: frame.height)
-          .position(x: frame.midX, y: frame.midY)
+        PlacedCameraView(
+          preview: player.playerPreview, placement: placement,
+          picture: CameraPlacement.pictureFrame(
+            aspectRatio: player.screenAspectRatio, in: proxy.size),
+          aspectRatio: cameraAspectRatio, drag: drag, controls: controls)
       }
     }
     .ignoresSafeArea()

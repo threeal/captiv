@@ -232,3 +232,14 @@ private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil, hasSou
   #expect(recordingPlayer.playerLevels.last == 0.5)
   #expect(recordingPlayer.consoleLevels.count == AudioLevels.count)
 }
+
+@Test func cameraMovesWithoutChangingTheInfo() async throws {
+  let recordingPlayer = RecordingPlayer(
+    recording: try recording(info(console: 0, player: 0)),
+    playback: FakeRecordingPlayback(LoadedMovies(console: consoleMovie, player: playerMovie)))
+  await recordingPlayer.load()
+  let moved = CameraPlacement(x: 0.5, y: 0.5, width: 0.4)
+  recordingPlayer.placeCamera(moved)
+  #expect(recordingPlayer.cameraPlacement == moved)
+  #expect(recordingPlayer.recording.info.player?.camera?.placement == storedCamera.placement)
+}

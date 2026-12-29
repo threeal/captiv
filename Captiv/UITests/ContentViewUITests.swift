@@ -88,7 +88,7 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(start.exists)
 
     // Clicking a recording plays it, which plays and pauses with its button and Space, moves with its slider and the
-    // arrow keys, and goes back to the recordings.
+    // arrow keys, moves its camera by dragging it, and goes back to the recordings.
     app.activate()
     app.staticTexts["Recordings"].firstMatch.click()
     let recording = app.descendants(matching: .any)["2026-12-13-21-04-11-482"].firstMatch
@@ -101,6 +101,15 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.typeKey(" ", modifierFlags: [])
     XCTAssert(play.waitForExistence(timeout: 5))
     app.sliders["Position"].adjust(toNormalizedSliderPosition: 0.5)
+    let camera = app.descendants(matching: .any)["Camera preview"].firstMatch
+    let playerWindow = app.windows.firstMatch
+    let unmoved = camera.frame
+    let windowFrame = playerWindow.frame
+    camera.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click(
+      forDuration: 0.2,
+      thenDragTo: playerWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)))
+    XCTAssertLessThan(camera.frame.midX, unmoved.midX)
+    XCTAssertEqual(playerWindow.frame, windowFrame)
     app.typeKey(.rightArrow, modifierFlags: [])
     app.typeKey(.leftArrow, modifierFlags: [])
     app.buttons["Back"].click()
