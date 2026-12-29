@@ -1,0 +1,148 @@
+import Foundation
+import Observation
+
+/// Plays a recording back as it looked while monitoring: the console's movie as the picture and the player's movie as
+/// the camera on it, placed and mirrored as the recording's info says, both kept in step on one timeline.
+///
+/// It starts paused at the beginning once its movies load. Playing stops at the end, and playing again from there
+/// starts over.
+@Observable
+public final class RecordingPlayer {
+  /// How many seconds a skip moves back or forward.
+  public static let skipInterval: TimeInterval = 5
+
+  /// How far ahead, in seconds, playing is scheduled to start, giving both movies time to reach where they start from,
+  /// so they start together.
+  static let startDelay: TimeInterval = 0.1
+
+  public let recording: Recording
+
+  /// The movies once loaded, or nil before then.
+  public private(set) var movies: LoadedMovies?
+
+  /// The movies' timeline once loaded, or nil before then.
+  public private(set) var timeline: RecordingTimeline?
+
+  public private(set) var isPlaying = false
+
+  /// The time on the timeline playing last started from or stopped at.
+  private var anchorTime: TimeInterval = 0
+
+  /// When playing last started from ``anchorTime``.
+  private var anchorDate = Date.distantPast
+
+  private let playback: any RecordingPlayback
+  private let now: () -> Date
+
+  /// A player of the given recording through the given playback, telling the time by the given clock.
+  public init(
+    recording: Recording, playback: any RecordingPlayback, now: @escaping () -> Date = Date.init
+  ) {
+    self.recording = recording
+    self.playback = playback
+    self.now = now
+  }
+
+  public var consolePreview: any VideoPreview {
+    playback.consolePreview
+  }
+
+  public var playerPreview: any VideoPreview {
+    playback.playerPreview
+  }
+
+  /// The shape of the console's picture, or nil when it doesn't show, not being loaded or having no picture.
+  public var consoleAspectRatio: Double? {
+    movies?.console?.aspectRatio
+  }
+
+  /// The shape of the camera's picture, or nil when it doesn't show, not being loaded, having no picture, or the
+  /// player's movie having only the microphone.
+  public var cameraAspectRatio: Double? {
+    recording.info.player?.camera == nil ? nil : movies?.player?.aspectRatio
+  }
+
+  /// Where the camera sits on the console's picture, or nil when it fills the window instead, without the console's
+  /// picture to sit on.
+  public var cameraPlacement: CameraPlacement? {
+    consoleAspectRatio == nil ? nil : recording.info.player?.camera?.placement
+  }
+
+  /// How long the recording plays, in seconds, which is 0 until it loads.
+  public var length: TimeInterval {
+    timeline?.length ?? 0
+  }
+
+  /// Where playing is on the timeline now, in seconds.
+  public var currentTime: TimeInterval {
+    guard isPlaying else { return anchorTime }
+    return min(max(anchorTime + now().timeIntervalSince(anchorDate), anchorTime), length)
+  }
+
+  /// Loads the movies, mirroring the camera as it was, and shows them at the start.
+  public func load() async {
+    let movies = await playback.load(console: recording.consolePath, player: recording.playerPath)
+    self.movies = movies
+    timeline = RecordingTimeline(info: recording.info, movies: movies)
+    playback.mirrorPlayer(recording.info.player?.camera?.mirrored ?? false)
+    pause(at: 0)
+  }
+
+  /// Pauses while playing, or plays while paused, starting over once at the end.
+  public func togglePlaying() {
+    if isPlaying {
+      pause(at: currentTime)
+    } else {
+      play(from: currentTime < length ? currentTime : 0)
+    }
+  }
+
+  /// Moves to the given time on the timeline, within it, still playing or paused as before.
+  public func seek(to time: TimeInterval) {
+    let time = min(max(time, 0), length)
+    if isPlaying {
+      play(from: time)
+    } else {
+      pause(at: time)
+    }
+  }
+
+  /// Moves back by ``skipInterval``.
+  public func skipBackward() {
+    seek(to: currentTime - Self.skipInterval)
+  }
+
+  /// Moves forward by ``skipInterval``.
+  public func skipForward() {
+    seek(to: currentTime + Self.skipInterval)
+  }
+
+  /// Stops at the end once playing reaches it.
+  public func update() {
+    if isPlaying && currentTime >= length {
+      pause(at: length)
+    }
+  }
+
+  /// Stops playing and lets go of the movies.
+  public func stop() {
+    isPlaying = false
+    playback.stop()
+  }
+
+  private func play(from time: TimeInterval) {
+    guard let timeline else { return }
+    let start = now().addingTimeInterval(Self.startDelay)
+    playback.play(from: timeline.movieTimes(at: time), at: start)
+    anchorTime = time
+    anchorDate = start
+    isPlaying = true
+  }
+
+  private func pause(at time: TimeInterval) {
+    guard let timeline else { return }
+    playback.pause(at: timeline.movieTimes(at: time))
+    anchorTime = time
+    isPlaying = false
+  }
+}

@@ -326,3 +326,59 @@ final class FakeScreenshotStore: ScreenshotStore {
     )?.makeImage()
   }
 }
+
+/// Loads the given movies, whichever paths it's given, recording what it was asked to do.
+final class FakeRecordingPlayback: RecordingPlayback {
+  var movies: LoadedMovies
+  private(set) var loaded: [(console: String?, player: String?)] = []
+  private(set) var mirrored: [Bool] = []
+  private(set) var paused: [MovieTimes] = []
+  private(set) var played: [(times: MovieTimes, start: Date)] = []
+  private(set) var stops = 0
+
+  init(_ movies: LoadedMovies = LoadedMovies()) {
+    self.movies = movies
+  }
+
+  var consolePreview: any VideoPreview {
+    BlankVideoPreview()
+  }
+
+  var playerPreview: any VideoPreview {
+    BlankVideoPreview()
+  }
+
+  func load(console: String?, player: String?) async -> LoadedMovies {
+    loaded.append((console, player))
+    return movies
+  }
+
+  func mirrorPlayer(_ mirrored: Bool) {
+    self.mirrored.append(mirrored)
+  }
+
+  func pause(at times: MovieTimes) {
+    paused.append(times)
+  }
+
+  func play(from times: MovieTimes, at start: Date) {
+    played.append((times, start))
+  }
+
+  func stop() {
+    stops += 1
+  }
+}
+
+/// A clock standing still until moved on.
+final class FakeClock {
+  var date = Date(timeIntervalSince1970: 1_000)
+
+  func now() -> Date {
+    date
+  }
+
+  func advance(by seconds: TimeInterval) {
+    date = date.addingTimeInterval(seconds)
+  }
+}

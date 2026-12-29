@@ -89,7 +89,7 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
       try folder("2026-12-13-21-04-11-482", player: true),
       RecordingFolder(name: "empty", fileNames: [], info: nil),
       try folder("2026-12-01-08-00-00-000", console: true),
-    ]))
+    ]), playback: FakeRecordingPlayback())
   library.refresh()
   #expect(
     library.recordings.map(\.id) == [
@@ -101,7 +101,7 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
   let store = FakeRecordingStore([
     try folder("2026-12-13-21-04-11-482", console: true, player: true)
   ])
-  let library = RecordingLibrary(store: store)
+  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
   library.openSelected()
   library.revealSelected()
@@ -125,7 +125,7 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
     try folder("2026-12-13-21-04-11-482", console: true),
     try folder("2026-12-12-20-30-05-019", console: true),
   ])
-  let library = RecordingLibrary(store: store)
+  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
   library.selectedID = "2026-12-12-20-30-05-019"
   library.confirmDeletingSelected()
@@ -138,11 +138,40 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
 
 @Test func libraryKeepsTheSelectionWhileItsRecordingIsListed() throws {
   let store = FakeRecordingStore([try folder("2026-12-13-21-04-11-482", console: true)])
-  let library = RecordingLibrary(store: store)
+  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
   library.selectedID = "2026-12-13-21-04-11-482"
   store.list.append(try folder("2026-12-14-09-00-00-000", console: true))
   library.refresh()
   #expect(library.selectedID == "2026-12-13-21-04-11-482")
   #expect(library.recordings.count == 2)
+}
+
+@Test func libraryPlaysTheSelectedRecordingUntilClosed() throws {
+  let store = FakeRecordingStore([try folder("2026-12-13-21-04-11-482", console: true)])
+  let playback = FakeRecordingPlayback()
+  let library = RecordingLibrary(store: store, playback: playback)
+  library.refresh()
+  library.playSelected()
+  #expect(library.player == nil)
+
+  library.selectedID = "2026-12-13-21-04-11-482"
+  library.playSelected()
+  #expect(library.player?.recording.id == "2026-12-13-21-04-11-482")
+  library.closePlayer()
+  #expect(library.player == nil)
+  #expect(playback.stops == 1)
+}
+
+@Test func recordingTellsThePathsOfTheMoviesItHas() throws {
+  let both = try #require(
+    Recording(folder: try folder("2026-12-13-21-04-11-482", console: true, player: true)))
+  #expect(both.consolePath == "Captiv/2026-12-13-21-04-11-482/console.mov")
+  #expect(both.playerPath == "Captiv/2026-12-13-21-04-11-482/player.mov")
+  let consoleOnly = try #require(
+    Recording(folder: try folder("2026-12-12-20-30-05-019", console: true)))
+  #expect(consoleOnly.playerPath == nil)
+  let playerOnly = try #require(
+    Recording(folder: try folder("2026-12-11-08-00-00-000", player: true)))
+  #expect(playerOnly.consolePath == nil)
 }

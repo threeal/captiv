@@ -1,7 +1,8 @@
+import Foundation
 import Observation
 
-/// Lists the recordings, newest first, and acts on the one selected: opening its movies in other apps, showing it in
-/// Finder, or deleting it permanently after asking.
+/// Lists the recordings, newest first, and acts on the one selected: playing it in Captiv, opening its movies in other
+/// apps, showing it in Finder, or deleting it permanently after asking.
 @Observable
 public final class RecordingLibrary {
   /// The recordings, newest first, as of the last ``refresh()``.
@@ -13,10 +14,22 @@ public final class RecordingLibrary {
   /// Whether deleting the selected recording is being asked about.
   public var isConfirmingDeletion = false
 
-  private let store: any RecordingStore
+  /// The player of the recording being played, if any.
+  public private(set) var player: RecordingPlayer?
 
-  public init(store: any RecordingStore) {
+  private let store: any RecordingStore
+  private let playback: any RecordingPlayback
+  private let now: () -> Date
+
+  /// A library of the recordings in the given store, played through the given playback, telling the time by the given
+  /// clock.
+  public init(
+    store: any RecordingStore, playback: any RecordingPlayback,
+    now: @escaping () -> Date = Date.init
+  ) {
     self.store = store
+    self.playback = playback
+    self.now = now
   }
 
   /// The selected recording, if it's still listed.
@@ -32,6 +45,18 @@ public final class RecordingLibrary {
     if selected == nil {
       selectedID = nil
     }
+  }
+
+  /// Plays the selected recording in Captiv.
+  public func playSelected() {
+    guard let selected else { return }
+    player = RecordingPlayer(recording: selected, playback: playback, now: now)
+  }
+
+  /// Stops playing the recording being played, going back to the list.
+  public func closePlayer() {
+    player?.stop()
+    player = nil
   }
 
   /// Opens the selected recording's movies, each in its default app.

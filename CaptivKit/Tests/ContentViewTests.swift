@@ -16,7 +16,8 @@ import Testing
 /// check, since a view in a test can't be read back like the UI tests read the app.
 @MainActor private func show(
   _ model: CaptureModel,
-  recordings: RecordingLibrary = RecordingLibrary(store: SampleRecordings()),
+  recordings: RecordingLibrary = RecordingLibrary(
+    store: SampleRecordings(), playback: SilentRecordingPlayback()),
   screenshots: ScreenshotLibrary = ScreenshotLibrary(store: SampleScreenshots()),
   controls: ControlsVisibility = ControlsVisibility(hideDelay: .seconds(60)),
   page: ContentView.Page = .capture,
@@ -102,14 +103,14 @@ import Testing
 }
 
 @MainActor @Test func recordingsWithOneSelectedAreDrawn() async {
-  let recordings = RecordingLibrary(store: SampleRecordings())
+  let recordings = RecordingLibrary(store: SampleRecordings(), playback: SilentRecordingPlayback())
   await show(makeStandInModel(), recordings: recordings, page: .recordings) { _ in
     recordings.selectedID = recordings.recordings.first?.id
   }
 }
 
 @MainActor @Test func deletingARecordingAsksInASheet() async {
-  let recordings = RecordingLibrary(store: SampleRecordings())
+  let recordings = RecordingLibrary(store: SampleRecordings(), playback: SilentRecordingPlayback())
   await show(makeStandInModel(), recordings: recordings, page: .recordings) { window in
     recordings.selectedID = recordings.recordings.first?.id
     recordings.confirmDeletingSelected()
@@ -120,7 +121,9 @@ import Testing
 
 @MainActor @Test func noRecordingsAreDrawn() async {
   await show(
-    makeStandInModel(), recordings: RecordingLibrary(store: FakeRecordingStore()), page: .recordings
+    makeStandInModel(),
+    recordings: RecordingLibrary(store: FakeRecordingStore(), playback: SilentRecordingPlayback()),
+    page: .recordings
   ) { _ in }
 }
 
@@ -164,6 +167,42 @@ import Testing
     screenshots.confirmDeletingViewed()
     await settle()
     #expect(window.attachedSheet != nil)
+  }
+}
+
+@MainActor @Test func playingRecordingsIsDrawn() async {
+  let recordings = RecordingLibrary(store: SampleRecordings(), playback: SilentRecordingPlayback())
+  let controls = ControlsVisibility(hideDelay: .seconds(60))
+  await show(makeStandInModel(), recordings: recordings, controls: controls, page: .recordings) {
+    _ in
+    for recording in recordings.recordings {
+      recordings.selectedID = recording.id
+      recordings.playSelected()
+      await settle()
+      controls.hide()
+      await settle()
+      controls.show()
+      recordings.player?.togglePlaying()
+      await settle(for: .milliseconds(500))
+      recordings.closePlayer()
+      await settle()
+    }
+  }
+}
+
+@MainActor @Test func playingTheCameraAloneIsDrawn() async throws {
+  let info = try RecordingInfo(
+    startedAt: Date(),
+    player: RecordingInfo.Player(
+      start: 0, camera: RecordingInfo.Camera(placement: .standard, mirrored: true))
+  ).jsonData()
+  let store = FakeRecordingStore([
+    RecordingFolder(name: "camera", fileNames: ["player.mov"], info: info)
+  ])
+  let recordings = RecordingLibrary(store: store, playback: SilentRecordingPlayback())
+  await show(makeStandInModel(), recordings: recordings, page: .recordings) { _ in
+    recordings.selectedID = "camera"
+    recordings.playSelected()
   }
 }
 

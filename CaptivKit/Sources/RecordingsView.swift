@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The page listing the recordings, newest first, each by when it started and which movies it has, with the selected
-/// one's actions in the toolbar: opening its movies in other apps, showing it in Finder, and deleting it after asking.
+/// one's actions in the toolbar: playing it in Captiv, opening its movies in other apps, showing it in Finder, and
+/// deleting it after asking.
 ///
 /// The recordings are listed again each time the page shows, picking up any made since.
 struct RecordingsView: View {
@@ -30,7 +31,9 @@ struct RecordingsView: View {
     }
     .toolbar {
       ToolbarItemGroup(placement: .primaryAction) {
-        Button("Open", systemImage: "play.rectangle", action: library.openSelected)
+        Button("Play", systemImage: "play", action: library.playSelected)
+          .disabled(library.selected == nil)
+        Button("Open", systemImage: "arrow.up.forward.app", action: library.openSelected)
           .disabled(library.selected == nil)
         Button("Show in Finder", systemImage: "folder", action: library.revealSelected)
           .disabled(library.selected == nil)
