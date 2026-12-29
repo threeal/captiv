@@ -1,16 +1,31 @@
 import SwiftUI
 
-/// Captiv's window: a regular page, such as capture setup, or a page filling the window, such as the monitor while
-/// monitoring, with the window's buttons hiding along with that page's controls.
+/// Captiv's window: regular pages chosen in a sidebar, capture setup and the recordings, or a page filling the window,
+/// such as the monitor while monitoring, with the window's buttons hiding along with that page's controls.
 ///
 /// The inputs are listed from the start, and listed again whenever one connects or disconnects.
 public struct ContentView: View {
+  /// A regular page, chosen in the sidebar.
+  public enum Page: Hashable {
+    case capture, recordings
+  }
+
   private let model: CaptureModel
+  private let recordings: RecordingLibrary
   private let controls: ControlsVisibility
 
-  public init(model: CaptureModel, controls: ControlsVisibility) {
+  /// The page chosen in the sidebar, which is capture setup while none is.
+  @State private var page: Page?
+
+  /// Captiv's window, starting on the given page.
+  public init(
+    model: CaptureModel, recordings: RecordingLibrary, controls: ControlsVisibility,
+    page: Page = .capture
+  ) {
     self.model = model
+    self.recordings = recordings
     self.controls = controls
+    _page = State(initialValue: page)
   }
 
   public var body: some View {
@@ -18,7 +33,20 @@ public struct ContentView: View {
       if model.isMonitoring {
         MonitorView(model: model, controls: controls)
       } else {
-        CaptureSetupView(model: model)
+        NavigationSplitView {
+          List(selection: $page) {
+            Label("Capture", systemImage: "video").tag(Page.capture)
+            Label("Recordings", systemImage: "film.stack").tag(Page.recordings)
+          }
+          .navigationSplitViewColumnWidth(min: 160, ideal: 180)
+        } detail: {
+          switch page {
+          case .recordings:
+            RecordingsView(library: recordings)
+          default:
+            CaptureSetupView(model: model)
+          }
+        }
       }
     }
     .frame(minWidth: 640, minHeight: 360)
@@ -55,6 +83,7 @@ public struct ContentView: View {
       cameraAccess: FixedCaptureAccess(allowed: true),
       settings: InertSettingsStore()
     ),
+    recordings: RecordingLibrary(store: SampleRecordings()),
     controls: ControlsVisibility(hideDelay: .seconds(3))
   )
 }

@@ -259,3 +259,32 @@ let vga = VideoMode(id: "vga", encoding: "YUV 4:2:0", width: 640, height: 480, f
 
 let stereo = AudioMode(id: "stereo", sampleRate: 48000, channelCount: 2, bitDepth: 16)
 let mono = AudioMode(id: "mono", sampleRate: 44100, channelCount: 1, bitDepth: 32)
+
+/// Lists the given folders, deleting from them as asked, and records what it was asked to open and show.
+final class FakeRecordingStore: RecordingStore {
+  var list: [RecordingFolder]
+  private(set) var opened: [(fileNames: [String], folder: String)] = []
+  private(set) var revealed: [String] = []
+  private(set) var deleted: [String] = []
+
+  init(_ list: [RecordingFolder] = []) {
+    self.list = list
+  }
+
+  func folders() -> [RecordingFolder] {
+    list
+  }
+
+  func open(_ fileNames: [String], inFolder name: String) {
+    opened.append((fileNames, name))
+  }
+
+  func reveal(folder name: String) {
+    revealed.append(name)
+  }
+
+  func delete(folder name: String) {
+    deleted.append(name)
+    list.removeAll { $0.name == name }
+  }
+}

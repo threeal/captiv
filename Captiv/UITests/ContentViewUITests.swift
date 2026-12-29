@@ -87,8 +87,25 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(alert.waitForNonExistence(timeout: 5))
     XCTAssert(start.exists)
 
-    // Closing the window while not recording quits at once.
+    // Deleting a recording asks first, keeping it when cancelled.
     app.activate()
+    app.staticTexts["Recordings"].firstMatch.click()
+    let recording = app.descendants(matching: .any)["2026-12-13-21-04-11-482"].firstMatch
+    XCTAssert(recording.waitForExistence(timeout: 5))
+    recording.click()
+    let delete = app.toolbars.buttons["Delete"]
+    delete.click()
+    let deletion = app.sheets.firstMatch
+    XCTAssert(deletion.staticTexts["Delete this recording?"].waitForExistence(timeout: 5))
+    deletion.buttons["Cancel"].click()
+    XCTAssert(deletion.waitForNonExistence(timeout: 5))
+    XCTAssert(recording.exists)
+    delete.click()
+    XCTAssert(deletion.waitForExistence(timeout: 5))
+    deletion.buttons["Delete"].click()
+    XCTAssert(recording.waitForNonExistence(timeout: 5))
+
+    // Closing the window while not recording quits at once.
     app.windows.firstMatch.buttons[XCUIIdentifierCloseWindow].click()
     XCTAssert(app.wait(for: .notRunning, timeout: 10))
   }

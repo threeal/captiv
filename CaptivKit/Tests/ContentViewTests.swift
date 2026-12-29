@@ -15,14 +15,18 @@ import Testing
 /// It's drawn so that each state's view code runs, while what's drawn follows from the model, which its own tests
 /// check, since a view in a test can't be read back like the UI tests read the app.
 @MainActor private func show(
-  _ model: CaptureModel, controls: ControlsVisibility = ControlsVisibility(hideDelay: .seconds(60)),
+  _ model: CaptureModel,
+  recordings: RecordingLibrary = RecordingLibrary(store: SampleRecordings()),
+  controls: ControlsVisibility = ControlsVisibility(hideDelay: .seconds(60)),
+  page: ContentView.Page = .capture,
   while action: (NSWindow) async -> Void
 ) async {
   let window = NSWindow(
     contentRect: NSRect(x: 0, y: 0, width: 960, height: 540),
     styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
   window.isReleasedWhenClosed = false
-  window.contentView = NSHostingView(rootView: ContentView(model: model, controls: controls))
+  window.contentView = NSHostingView(
+    rootView: ContentView(model: model, recordings: recordings, controls: controls, page: page))
   window.orderFront(nil)
   await settle()
   await action(window)
@@ -92,6 +96,29 @@ import Testing
     await settle()
     #expect(window.attachedSheet != nil)
   }
+}
+
+@MainActor @Test func recordingsWithOneSelectedAreDrawn() async {
+  let recordings = RecordingLibrary(store: SampleRecordings())
+  await show(makeStandInModel(), recordings: recordings, page: .recordings) { _ in
+    recordings.selectedID = recordings.recordings.first?.id
+  }
+}
+
+@MainActor @Test func deletingARecordingAsksInASheet() async {
+  let recordings = RecordingLibrary(store: SampleRecordings())
+  await show(makeStandInModel(), recordings: recordings, page: .recordings) { window in
+    recordings.selectedID = recordings.recordings.first?.id
+    recordings.confirmDeletingSelected()
+    await settle()
+    #expect(window.attachedSheet != nil)
+  }
+}
+
+@MainActor @Test func noRecordingsAreDrawn() async {
+  await show(
+    makeStandInModel(), recordings: RecordingLibrary(store: FakeRecordingStore()), page: .recordings
+  ) { _ in }
 }
 
 @MainActor @Test func windowClosesWhileNotRecording() async {

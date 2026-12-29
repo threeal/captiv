@@ -8,11 +8,12 @@ import SwiftUI
 struct CaptivApp: App {
   @NSApplicationDelegateAdaptor private var quitConfirmation: QuitConfirmation
   @State private var model = makeCaptureModel()
+  @State private var recordings = makeRecordingLibrary()
   @State private var controls = ControlsVisibility(hideDelay: pointerHideDelay())
 
   var body: some Scene {
     Window("Captiv", id: "viewer") {
-      ContentView(model: model, controls: controls)
+      ContentView(model: model, recordings: recordings, controls: controls)
         .onAppear { quitConfirmation.model = model }
     }
     .windowBackgroundDragBehavior(.enabled)
@@ -20,15 +21,20 @@ struct CaptivApp: App {
   }
 }
 
+/// Whether the UI tests run Captiv on stand-ins, listing fake inputs in `CAPTIV_AUDIO_INPUTS` or `CAPTIV_VIDEO_INPUTS`.
+private func usesStandIns() -> Bool {
+  let environment = ProcessInfo.processInfo.environment
+  return environment["CAPTIV_AUDIO_INPUTS"] != nil || environment["CAPTIV_VIDEO_INPUTS"] != nil
+}
+
 /// Captures from the Mac's real inputs and shows its real cameras, keeps it awake, and keeps the settings between
-/// sessions, unless the UI tests list fake inputs in `CAPTIV_AUDIO_INPUTS` or `CAPTIV_VIDEO_INPUTS`, the video ones also
-/// listed as cameras, with access allowed unless `CAPTIV_MICROPHONE_ACCESS` or `CAPTIV_CAMERA_ACCESS` is `denied`, and
-/// no settings kept.
+/// sessions, unless running on stand-ins, with the fake video inputs also listed as cameras, access allowed unless
+/// `CAPTIV_MICROPHONE_ACCESS` or `CAPTIV_CAMERA_ACCESS` is `denied`, and no settings kept.
 private func makeCaptureModel() -> CaptureModel {
   let environment = ProcessInfo.processInfo.environment
   let audioList = environment["CAPTIV_AUDIO_INPUTS"]
   let videoList = environment["CAPTIV_VIDEO_INPUTS"]
-  if audioList != nil || videoList != nil {
+  if usesStandIns() {
     return CaptureModel(
       audioInputs: StaticCaptureInputs(list: audioList ?? ""),
       videoInputs: StaticCaptureInputs(list: videoList ?? ""),
@@ -77,6 +83,14 @@ private func makeCaptureModel() -> CaptureModel {
     cameraAccess: SystemCaptureAccess.camera,
     settings: UserDefaultsSettingsStore()
   )
+}
+
+/// Lists the recordings in the Movies folder, unless running on stand-ins, which list a few sample ones instead.
+private func makeRecordingLibrary() -> RecordingLibrary {
+  if usesStandIns() {
+    return RecordingLibrary(store: SampleRecordings())
+  }
+  return RecordingLibrary(store: MoviesRecordingStore())
 }
 
 /// How long the pointer stays still over the monitor before hiding: 3 seconds, unless the UI tests give another

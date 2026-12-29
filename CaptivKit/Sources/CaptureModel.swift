@@ -758,23 +758,23 @@ public final class CaptureModel {
 
   /// Starts recording while not recording, or stops recording while recording.
   ///
-  /// The playing inputs are recorded into "console", and the player's camera and microphone into "player", each only
-  /// when there's something to record, both in a folder named after the time it started, such as
-  /// "Captiv/2026-12-13-21-04-11-482". Nothing starts while neither is, noting why.
+  /// The playing inputs are recorded into the console's movie, and the player's camera and microphone into the player's,
+  /// each only when there's something to record, both in a folder among the recordings named after the time it started,
+  /// such as "2026-12-13-21-04-11-482". Nothing starts while neither is, noting why.
   public func toggleRecording() {
     if isRecording {
       stopRecording()
       return
     }
     let start = Date()
-    let folder = "Captiv/\(captureTimestamp(at: start))"
+    let folder = "\(recordingsFolder)/\(captureTimestamp(at: start))"
     let quality = Double(recordingQuality) / 100
     if playing.audioID != nil || playing.videoID != nil {
-      recorder.startRecording(at: "\(folder)/console", quality: quality)
+      recorder.startRecording(at: "\(folder)/\(Recording.consoleName)", quality: quality)
       isRecordingInputs = true
     }
     if player.cameraID != nil || player.microphoneID != nil {
-      playerRecorder.startRecording(at: "\(folder)/player", quality: quality)
+      playerRecorder.startRecording(at: "\(folder)/\(Recording.playerName)", quality: quality)
       isRecordingPlayer = true
     }
     if isRecordingInputs || isRecordingPlayer {
