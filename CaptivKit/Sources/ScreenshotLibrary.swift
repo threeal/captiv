@@ -51,7 +51,7 @@ public final class ScreenshotLibrary {
 
   /// Lists the screenshots again, still viewing the viewed one only while it's listed.
   public func refresh() {
-    screenshots = store.files().compactMap(Screenshot.init(file:)).sorted {
+    screenshots = store.fileNames().compactMap(Screenshot.init(fileName:)).sorted {
       $0.takenAt > $1.takenAt
     }
     if viewed == nil {

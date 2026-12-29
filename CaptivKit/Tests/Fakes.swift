@@ -290,18 +290,18 @@ final class FakeRecordingStore: RecordingStore {
   }
 }
 
-/// Lists the given files, deleting from them as asked, with a 1-pixel picture for each, counting the thumbnails it was
+/// Lists the files with the given names, deleting from them as asked, with a 1-pixel picture for each, counting the thumbnails it was
 /// asked to load and at which size.
 final class FakeScreenshotStore: ScreenshotStore {
-  var list: [ScreenshotFile]
+  var list: [String]
   private(set) var thumbnailLoads: [(name: String, maxPixelSize: Int)] = []
   private(set) var deleted: [String] = []
 
-  init(_ list: [ScreenshotFile] = []) {
+  init(_ list: [String] = []) {
     self.list = list
   }
 
-  func files() -> [ScreenshotFile] {
+  func fileNames() -> [String] {
     list
   }
 
@@ -316,7 +316,7 @@ final class FakeScreenshotStore: ScreenshotStore {
 
   func delete(_ name: String) {
     deleted.append(name)
-    list.removeAll { $0.name == name }
+    list.removeAll { $0 == name }
   }
 
   private static func picture() -> CGImage? {

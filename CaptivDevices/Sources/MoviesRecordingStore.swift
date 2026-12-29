@@ -8,7 +8,7 @@ public struct MoviesRecordingStore: RecordingStore {
 
   public func folders() -> [RecordingFolder] {
     let fileManager = FileManager.default
-    let keys: Set<URLResourceKey> = [.isDirectoryKey, .creationDateKey]
+    let keys: Set<URLResourceKey> = [.isDirectoryKey]
     let urls =
       (try? fileManager.contentsOfDirectory(
         at: userFileURL(in: "Movies", named: recordingsFolder),
@@ -20,8 +20,7 @@ public struct MoviesRecordingStore: RecordingStore {
       return RecordingFolder(
         name: url.lastPathComponent,
         fileNames: Set((try? fileManager.contentsOfDirectory(atPath: url.path)) ?? []),
-        info: try? Data(contentsOf: url.appending(path: RecordingInfo.fileName)),
-        created: values.creationDate ?? .distantPast
+        info: try? Data(contentsOf: url.appending(path: RecordingInfo.fileName))
       )
     }
   }

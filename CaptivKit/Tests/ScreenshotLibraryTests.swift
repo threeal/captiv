@@ -3,19 +3,14 @@ import Testing
 
 @testable import CaptivKit
 
-/// A file made at the given time, with the given name.
-private func file(_ name: String) -> ScreenshotFile {
-  ScreenshotFile(name: name, created: Date(timeIntervalSince1970: 100))
-}
-
 /// A library of screenshots taken on three days, listed and newest first.
 private func makeLibrary(
   _ store: FakeScreenshotStore = FakeScreenshotStore()
 ) -> ScreenshotLibrary {
   store.list += [
-    file("captiv-2026-12-12-20-41-52-336.png"),
-    file("captiv-2026-12-13-21-05-30-120.png"),
-    file("captiv-2026-12-11-08-00-00-000.png"),
+    "captiv-2026-12-12-20-41-52-336.png",
+    "captiv-2026-12-13-21-05-30-120.png",
+    "captiv-2026-12-11-08-00-00-000.png",
   ]
   let library = ScreenshotLibrary(store: store)
   library.refresh()
@@ -27,23 +22,21 @@ private let middle = "captiv-2026-12-12-20-41-52-336.png"
 private let oldest = "captiv-2026-12-11-08-00-00-000.png"
 
 @Test func screenshotTakesItsTimeFromItsFileName() throws {
-  let screenshot = try #require(Screenshot(file: file(newest)))
+  let screenshot = try #require(Screenshot(fileName: newest))
   #expect(screenshot.id == newest)
   #expect(captureFileName(at: screenshot.takenAt) == "captiv-2026-12-13-21-05-30-120")
 }
 
-@Test func screenshotTakesItsTimeFromWhenItsFileWasMadeWhenItsNameDoesNotTell() throws {
-  let screenshot = try #require(Screenshot(file: file("captiv-renamed.png")))
-  #expect(screenshot.takenAt == Date(timeIntervalSince1970: 100))
-}
-
-@Test(arguments: ["captiv-2026-12-13-21-05-30-120.jpg", "Screenshot 2026-12-13.png", "notes.txt"])
+@Test(arguments: [
+  "captiv-2026-12-13-21-05-30-120.jpg", "captiv-renamed.png", "captiv-2026-12-13.png",
+  "Screenshot 2026-12-13.png", "notes.txt",
+])
 func fileNotNamedLikeAScreenshotIsNotOne(name: String) {
-  #expect(Screenshot(file: file(name)) == nil)
+  #expect(Screenshot(fileName: name) == nil)
 }
 
 @Test func libraryListsScreenshotsNewestFirst() {
-  let library = makeLibrary(FakeScreenshotStore([file("notes.txt")]))
+  let library = makeLibrary(FakeScreenshotStore(["notes.txt"]))
   #expect(library.screenshots.map(\.id) == [newest, middle, oldest])
   #expect(library.viewed == nil)
   #expect(library.previous == nil)
@@ -77,11 +70,11 @@ func fileNotNamedLikeAScreenshotIsNotOne(name: String) {
   let store = FakeScreenshotStore()
   let library = makeLibrary(store)
   library.view(middle)
-  store.list.append(file("captiv-2026-12-14-09-00-00-000.png"))
+  store.list.append("captiv-2026-12-14-09-00-00-000.png")
   library.refresh()
   #expect(library.viewedID == middle)
 
-  store.list.removeAll { $0.name == middle }
+  store.list.removeAll { $0 == middle }
   library.refresh()
   #expect(library.viewedID == nil)
 }

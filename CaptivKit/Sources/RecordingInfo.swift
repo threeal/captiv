@@ -3,8 +3,8 @@ import Foundation
 /// What a recording's files can't tell on their own, kept as JSON in the recording's folder next to them: when the
 /// recording started, when each file's first frame or sample was captured, and where the camera sat on the picture.
 ///
-/// The JSON holds the version of its layout, so a recording made by an earlier version of Captiv can still be read
-/// after the layout changes.
+/// The JSON holds the version of its layout, so reading it can tell which layout it's in. Only the layout Captiv
+/// writes now is read: Captiv hasn't been released, so no earlier layout is in anyone's hands to keep reading.
 public struct RecordingInfo: Equatable {
   /// The name of the file in a recording's folder that keeps its info.
   public static let fileName = "recording.json"
@@ -68,29 +68,22 @@ public struct RecordingInfo: Equatable {
     return try encoder.encode(Version1(self, timeZone: timeZone))
   }
 
-  /// Reads info saved as JSON in any version's layout, for a recording with the given files, keeping out a file it
-  /// doesn't have.
-  ///
-  /// Each value that's missing or can't be read falls back on its own, as does all of them when there's no JSON, it
-  /// can't be read, or it's from an unknown version: the start time to the given one, each file's start to when the
-  /// recording started, and the camera to its standard placement, mirrored.
-  public init(json: Data?, startedAt fallbackStart: Date, hasConsole: Bool, hasPlayer: Bool) {
-    let stored = json.flatMap { try? JSONDecoder().decode(StoredInfo.self, from: $0) }?.layout
-    startedAt = stored?.startedAt.flatMap(Version1.date) ?? fallbackStart
-    console = hasConsole ? Console(start: stored?.console?.start ?? 0) : nil
-    if !hasPlayer {
-      player = nil
-    } else if let storedPlayer = stored?.player {
-      player = Player(
-        start: storedPlayer.start, camera: storedPlayer.camera.map(Version1.recordingCamera))
-    } else {
-      player = Player(start: 0, camera: Camera(placement: .standard, mirrored: true))
+  /// Reads info saved as JSON, or nil when it can't be read, it's from an unknown version, or a value its version
+  /// requires is missing or can't be read.
+  public init?(json: Data) {
+    guard let stored = (try? JSONDecoder().decode(StoredInfo.self, from: json))?.layout,
+      let startedAt = Version1.date(stored.startedAt)
+    else { return nil }
+    self.startedAt = startedAt
+    console = stored.console.map { Console(start: $0.start) }
+    player = stored.player.map {
+      Player(start: $0.start, camera: $0.camera.map(Version1.recordingCamera))
     }
   }
 }
 
-/// Saved info in any version's layout, read by first reading the version, then the rest as that version lays it out,
-/// or nothing from an unknown version.
+/// Saved info, read by first reading the version, then the rest as that version lays it out, or nothing from an
+/// unknown version.
 private struct StoredInfo: Decodable {
   private enum CodingKeys: String, CodingKey {
     case version
@@ -131,7 +124,7 @@ private struct Version1: Codable {
     case version, startedAt, console, player
   }
 
-  var startedAt: String?
+  var startedAt: String
   var console: Console?
   var player: Player?
 
@@ -143,18 +136,17 @@ private struct Version1: Codable {
     player = info.player.map { Player(start: $0.start, camera: $0.camera.map(Self.camera)) }
   }
 
-  /// Reads each value on its own, leaving one that's missing or can't be read unset.
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    startedAt = try? container.decodeIfPresent(String.self, forKey: .startedAt)
-    console = try? container.decodeIfPresent(Console.self, forKey: .console)
-    player = try? container.decodeIfPresent(Player.self, forKey: .player)
+    startedAt = try container.decode(String.self, forKey: .startedAt)
+    console = try container.decodeIfPresent(Console.self, forKey: .console)
+    player = try container.decodeIfPresent(Player.self, forKey: .player)
   }
 
   func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(1, forKey: .version)
-    try container.encodeIfPresent(startedAt, forKey: .startedAt)
+    try container.encode(startedAt, forKey: .startedAt)
     try container.encodeIfPresent(console, forKey: .console)
     try container.encodeIfPresent(player, forKey: .player)
   }

@@ -62,6 +62,7 @@ import Testing
   let recordings = SampleRecordings()
   let names = recordings.folders().map(\.name)
   #expect(names.count == 2)
+  #expect(recordings.folders().compactMap(Recording.init(folder:)).count == 2)
   recordings.open(["console.mov"], inFolder: names[0])
   recordings.reveal(folder: names[0])
   recordings.delete(folder: names[0])
@@ -70,12 +71,12 @@ import Testing
 
 @Test func sampleScreenshotsListAFewWithPicturesThatCanBeDeleted() async {
   let screenshots = SampleScreenshots()
-  let names = screenshots.files().map(\.name)
+  let names = screenshots.fileNames()
   #expect(names.count == 3)
   #expect(await screenshots.thumbnail(of: names[0], maxPixelSize: 480) != nil)
   #expect(await screenshots.image(of: names[0]) != nil)
   screenshots.delete(names[0])
-  #expect(screenshots.files().map(\.name) == Array(names.dropFirst()))
+  #expect(screenshots.fileNames() == Array(names.dropFirst()))
 }
 
 @Test func inertRecordingInfoSaverKeepsNothing() {
