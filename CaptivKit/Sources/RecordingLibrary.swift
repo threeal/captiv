@@ -12,8 +12,8 @@ public struct RecordingPreview {
   public let frame: CGImage?
 }
 
-/// Lists the recordings, newest first, as a gallery: thumbnails to pick one from to play in Captiv, opening its movies
-/// in other apps, showing it in Finder, or deleting it permanently after asking.
+/// Lists the recordings, newest first, as a gallery: thumbnails to pick one from to play in Captiv, or to delete
+/// permanently after asking.
 @Observable
 public final class RecordingLibrary {
   /// How many pixels a thumbnail has on its longer side, enough for the largest one the gallery shows on a Retina
@@ -71,17 +71,6 @@ public final class RecordingLibrary {
   public func closePlayer() {
     player?.stop()
     player = nil
-  }
-
-  /// Opens the movies of the recording with the given ID, each in its default app, while it's listed.
-  public func open(_ id: Recording.ID) {
-    guard let recording = recording(id) else { return }
-    store.open(recording.movieNames, inFolder: recording.id)
-  }
-
-  /// Shows the folder of the recording with the given ID in Finder.
-  public func reveal(_ id: Recording.ID) {
-    store.reveal(folder: id)
   }
 
   /// Asks whether to delete the recording with the given ID.

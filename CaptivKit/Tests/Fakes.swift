@@ -268,8 +268,6 @@ final class FakeRecordingStore: RecordingStore {
   var durations: [String: TimeInterval] = [:]
   /// The paths of the movies without a picture.
   var soundOnly: Set<String> = []
-  private(set) var opened: [(fileNames: [String], folder: String)] = []
-  private(set) var revealed: [String] = []
   private(set) var deleted: [String] = []
   private(set) var frameLoads: [(path: String, time: TimeInterval, maxPixelSize: Int)] = []
 
@@ -279,14 +277,6 @@ final class FakeRecordingStore: RecordingStore {
 
   func folders() -> [RecordingFolder] {
     list
-  }
-
-  func open(_ fileNames: [String], inFolder name: String) {
-    opened.append((fileNames, name))
-  }
-
-  func reveal(folder name: String) {
-    revealed.append(name)
   }
 
   func delete(folder name: String) {

@@ -106,13 +106,8 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.buttons["Back"].click()
     XCTAssert(recording.waitForExistence(timeout: 5))
 
-    // A recording's context menu opens it in other apps and shows it in Finder, which the sample recordings don't do,
-    // and deletes it after asking, keeping it when cancelled. Its items are found by their icons, which are their
-    // identifiers, since the Edit menu has its own Delete.
-    recording.rightClick()
-    app.menuItems["arrow.up.forward.app"].click()
-    recording.rightClick()
-    app.menuItems["folder"].click()
+    // A recording's context menu deletes it after asking, keeping it when cancelled. Its Delete is found by its icon,
+    // which is its identifier, since the Edit menu has its own.
     recording.rightClick()
     app.menuItems["trash"].click()
     let deletion = app.sheets.firstMatch

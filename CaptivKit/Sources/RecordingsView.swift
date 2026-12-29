@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The page showing the recordings as a grid of thumbnails, newest first, each with when it started and how long it
-/// runs. Clicking one plays it in Captiv, and its context menu opens its movies in other apps, shows it in Finder, or
-/// deletes it after asking.
+/// runs. Clicking one plays it in Captiv, and its context menu deletes it after asking.
 ///
 /// The recordings are listed again each time the page shows, picking up any made since, and each thumbnail loads only
 /// once it scrolls into view.
@@ -19,9 +18,6 @@ struct RecordingsView: View {
         GalleryGrid(items: library.recordings, open: library.play) { recording in
           RecordingThumbnail(library: library, recording: recording)
         } menu: { recording in
-          Button("Open", systemImage: "arrow.up.forward.app") { library.open(recording.id) }
-          Button("Show in Finder", systemImage: "folder") { library.reveal(recording.id) }
-          Divider()
           Button("Delete", systemImage: "trash", role: .destructive) {
             library.confirmDeleting(recording.id)
           }
