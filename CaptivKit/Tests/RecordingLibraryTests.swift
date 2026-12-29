@@ -40,18 +40,15 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
   #expect(both.id == "2026-12-13-21-04-11-482")
   #expect(both.info.startedAt == (try start("2026-12-13-21-04-11-482")))
   #expect(both.movieNames == ["console.mov", "player.mov"])
-  #expect(both.contentsName == "Console and player")
 
   let console = try #require(
     Recording(folder: try folder("2026-12-12-20-30-05-019", console: true)))
   #expect(console.movieNames == ["console.mov"])
-  #expect(console.contentsName == "Console only")
 
   let player = try #require(
     Recording(
       folder: try folder("2026-12-11-08-00-00-000", ["player.mov", "notes.txt"], player: true)))
   #expect(player.movieNames == ["player.mov"])
-  #expect(player.contentsName == "Player only")
 }
 
 @Test func folderWithoutReadableInfoIsNotARecording() {
@@ -97,70 +94,115 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
     ])
 }
 
-@Test func libraryActsOnTheSelectedRecordingOnly() throws {
+@Test func libraryOpensAndRevealsTheRecordingAskedFor() throws {
   let store = FakeRecordingStore([
     try folder("2026-12-13-21-04-11-482", console: true, player: true)
   ])
   let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
-  library.openSelected()
-  library.revealSelected()
-  library.confirmDeletingSelected()
-  library.deleteSelected()
+  library.open("missing")
   #expect(store.opened.isEmpty)
-  #expect(store.revealed.isEmpty)
-  #expect(!library.isConfirmingDeletion)
-  #expect(store.deleted.isEmpty)
 
-  library.selectedID = "2026-12-13-21-04-11-482"
-  library.openSelected()
-  library.revealSelected()
+  library.open("2026-12-13-21-04-11-482")
+  library.reveal("2026-12-13-21-04-11-482")
   #expect(store.opened.map(\.fileNames) == [["console.mov", "player.mov"]])
   #expect(store.opened.map(\.folder) == ["2026-12-13-21-04-11-482"])
   #expect(store.revealed == ["2026-12-13-21-04-11-482"])
 }
 
-@Test func libraryDeletesTheSelectedRecordingAfterAsking() throws {
+@Test func libraryDeletesARecordingAfterAsking() throws {
   let store = FakeRecordingStore([
     try folder("2026-12-13-21-04-11-482", console: true),
     try folder("2026-12-12-20-30-05-019", console: true),
   ])
   let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
-  library.selectedID = "2026-12-12-20-30-05-019"
-  library.confirmDeletingSelected()
+  library.deletePending()
+  #expect(store.deleted.isEmpty)
+
+  library.confirmDeleting("2026-12-12-20-30-05-019")
   #expect(library.isConfirmingDeletion)
-  library.deleteSelected()
+  #expect(library.pendingDeletionID == "2026-12-12-20-30-05-019")
+  library.deletePending()
   #expect(store.deleted == ["2026-12-12-20-30-05-019"])
   #expect(library.recordings.map(\.id) == ["2026-12-13-21-04-11-482"])
-  #expect(library.selectedID == nil)
+  #expect(library.pendingDeletionID == nil)
 }
 
-@Test func libraryKeepsTheSelectionWhileItsRecordingIsListed() throws {
-  let store = FakeRecordingStore([try folder("2026-12-13-21-04-11-482", console: true)])
-  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
-  library.refresh()
-  library.selectedID = "2026-12-13-21-04-11-482"
-  store.list.append(try folder("2026-12-14-09-00-00-000", console: true))
-  library.refresh()
-  #expect(library.selectedID == "2026-12-13-21-04-11-482")
-  #expect(library.recordings.count == 2)
-}
-
-@Test func libraryPlaysTheSelectedRecordingUntilClosed() throws {
+@Test func libraryPlaysTheRecordingAskedForUntilClosed() throws {
   let store = FakeRecordingStore([try folder("2026-12-13-21-04-11-482", console: true)])
   let playback = FakeRecordingPlayback()
   let library = RecordingLibrary(store: store, playback: playback)
   library.refresh()
-  library.playSelected()
+  library.play("missing")
   #expect(library.player == nil)
 
-  library.selectedID = "2026-12-13-21-04-11-482"
-  library.playSelected()
+  library.play("2026-12-13-21-04-11-482")
   #expect(library.player?.recording.id == "2026-12-13-21-04-11-482")
   library.closePlayer()
   #expect(library.player == nil)
   #expect(playback.stops == 1)
+}
+
+@Test func previewTakesAFrameFromTheConsoleASecondInAndLastsAsLongAsTheMovies() async throws {
+  let name = "2026-12-13-21-04-11-482"
+  let info = RecordingInfo(
+    startedAt: try start(name), console: RecordingInfo.Console(start: 0.5),
+    player: RecordingInfo.Player(start: 0))
+  let store = FakeRecordingStore([
+    RecordingFolder(
+      name: name, fileNames: ["console.mov", "player.mov"], info: try info.jsonData())
+  ])
+  store.durations = ["Captiv/\(name)/console.mov": 60, "Captiv/\(name)/player.mov": 59]
+  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
+  library.refresh()
+  let preview = try #require(await library.preview(of: name))
+  #expect(preview.length == 60.5)
+  #expect(preview.frame != nil)
+  #expect(store.frameLoads.map(\.path) == ["Captiv/\(name)/console.mov"])
+  #expect(store.frameLoads.map(\.time) == [RecordingLibrary.frameTime])
+  #expect(store.frameLoads.map(\.maxPixelSize) == [RecordingLibrary.thumbnailPixelSize])
+
+  _ = await library.preview(of: name)
+  #expect(store.frameLoads.count == 1)
+}
+
+@Test func previewTakesAFrameFromThePlayerHalfwayIntoAShortMovieWithoutAConsole() async throws {
+  let name = "2026-12-13-21-04-11-482"
+  let store = FakeRecordingStore([try folder(name, player: true)])
+  store.durations = ["Captiv/\(name)/player.mov": 1.5]
+  store.soundOnly = ["Captiv/\(name)/player.mov"]
+  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
+  library.refresh()
+  let preview = try #require(await library.preview(of: name))
+  #expect(preview.length == 1.5)
+  #expect(preview.frame == nil)
+  #expect(store.frameLoads.map(\.path) == ["Captiv/\(name)/player.mov"])
+  #expect(store.frameLoads.map(\.time) == [0.75])
+}
+
+@Test func previewHasNeitherLengthNorFrameWhenNoMovieCanBeRead() async throws {
+  let name = "2026-12-13-21-04-11-482"
+  let store = FakeRecordingStore([try folder(name, console: true, player: true)])
+  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
+  library.refresh()
+  let preview = try #require(await library.preview(of: name))
+  #expect(preview.length == nil)
+  #expect(preview.frame == nil)
+  #expect(store.frameLoads.isEmpty)
+  #expect(await library.preview(of: "missing") == nil)
+}
+
+@Test func deletingARecordingForgetsItsPreview() async throws {
+  let name = "2026-12-13-21-04-11-482"
+  let store = FakeRecordingStore([try folder(name, console: true)])
+  store.durations = ["Captiv/\(name)/console.mov": 60]
+  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
+  library.refresh()
+  _ = await library.preview(of: name)
+  library.confirmDeleting(name)
+  library.deletePending()
+  #expect(await library.preview(of: name) == nil)
 }
 
 @Test func recordingTellsThePathsOfTheMoviesItHas() throws {

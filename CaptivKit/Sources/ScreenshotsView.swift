@@ -15,24 +15,12 @@ struct ScreenshotsView: View {
           "No Screenshots", systemImage: "photo.on.rectangle",
           description: Text("Screenshots saved while monitoring show up here."))
       } else {
-        ScrollView {
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 240), spacing: 16)]) {
-            ForEach(library.screenshots) { screenshot in
-              Button {
-                library.view(screenshot.id)
-              } label: {
-                ScreenshotThumbnail(library: library, screenshot: screenshot)
-              }
-              .buttonStyle(.plain)
-              .contextMenu {
-                Button("Delete", systemImage: "trash", role: .destructive) {
-                  library.confirmDeleting(screenshot.id)
-                }
-              }
-              .accessibilityIdentifier(screenshot.id)
-            }
+        GalleryGrid(items: library.screenshots, open: library.view) { screenshot in
+          ScreenshotThumbnail(library: library, screenshot: screenshot)
+        } menu: { screenshot in
+          Button("Delete", systemImage: "trash", role: .destructive) {
+            library.confirmDeleting(screenshot.id)
           }
-          .padding()
         }
       }
     }
@@ -41,7 +29,7 @@ struct ScreenshotsView: View {
   }
 }
 
-/// A screenshot's thumbnail in its own box, with when it was taken under it.
+/// A screenshot's thumbnail, with when it was taken under it.
 private struct ScreenshotThumbnail: View {
   let library: ScreenshotLibrary
   let screenshot: Screenshot
@@ -49,23 +37,8 @@ private struct ScreenshotThumbnail: View {
   @State private var image: CGImage?
 
   var body: some View {
-    VStack(spacing: 6) {
-      Color.secondary.opacity(0.15)
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .overlay {
-          if let image {
-            Image(decorative: image, scale: 1)
-              .resizable()
-              .scaledToFit()
-          }
-        }
-        .clipShape(.rect(cornerRadius: 6))
-      Text(screenshot.takenAt, format: .dateTime.month().day().hour().minute().second())
-        .font(.caption)
-        .foregroundStyle(.secondary)
-    }
-    .contentShape(.rect)
-    .task(id: screenshot.id) { image = await library.thumbnail(of: screenshot.id) }
+    GalleryTile(image: image, time: screenshot.takenAt)
+      .task(id: screenshot.id) { image = await library.thumbnail(of: screenshot.id) }
   }
 }
 

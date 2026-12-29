@@ -68,7 +68,7 @@ public final class SampleScreenshots: ScreenshotStore {
   }
 
   /// A small picture in a color picked from the given name, with a lighter box in its middle.
-  private static func picture(of name: String) -> CGImage? {
+  static func picture(of name: String) -> CGImage? {
     let width = 640
     let height = 360
     let hue = CGFloat(name.unicodeScalars.reduce(0) { $0 + Int($1.value) } * 47 % 360) / 360
