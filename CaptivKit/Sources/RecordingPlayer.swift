@@ -5,7 +5,7 @@ import Observation
 /// the camera on it, placed and mirrored as the recording's info says, both kept in step on one timeline.
 ///
 /// It starts paused at the beginning once its movies load. Playing stops at the end, and playing again from there
-/// starts over.
+/// starts over. It tracks the recent levels of each movie's sound while playing, falling silent while paused.
 @Observable
 public final class RecordingPlayer {
   /// How many seconds a skip moves back or forward.
@@ -24,6 +24,12 @@ public final class RecordingPlayer {
   public private(set) var timeline: RecordingTimeline?
 
   public private(set) var isPlaying = false
+
+  /// The recent levels of the console's sound, oldest first, each from 0 for silence to 1 for full scale.
+  public private(set) var consoleLevels = AudioLevels.silent
+
+  /// The recent levels of the player's sound, like ``consoleLevels``.
+  public private(set) var playerLevels = AudioLevels.silent
 
   /// The time on the timeline playing last started from or stopped at.
   private var anchorTime: TimeInterval = 0
@@ -66,6 +72,16 @@ public final class RecordingPlayer {
   /// picture to sit on.
   public var cameraPlacement: CameraPlacement? {
     consoleAspectRatio == nil ? nil : recording.info.player?.camera?.placement
+  }
+
+  /// Whether the console's movie is loaded and has sound.
+  public var hasConsoleSound: Bool {
+    movies?.console?.hasSound == true
+  }
+
+  /// Whether the player's movie is loaded and has sound.
+  public var hasPlayerSound: Bool {
+    movies?.player?.hasSound == true
   }
 
   /// How long the recording plays, in seconds, which is 0 until it loads.
@@ -122,6 +138,19 @@ public final class RecordingPlayer {
     if isPlaying && currentTime >= length {
       pause(at: length)
     }
+  }
+
+  /// Reads the console's level now while playing, or silence while paused, adding it to ``consoleLevels`` and dropping
+  /// the oldest.
+  public func sampleConsoleLevel() {
+    consoleLevels = AudioLevels.adding(
+      isPlaying ? playback.consoleLevel.level() : nil, to: consoleLevels)
+  }
+
+  /// Reads the player's level now, like ``sampleConsoleLevel()``.
+  public func samplePlayerLevel() {
+    playerLevels = AudioLevels.adding(
+      isPlaying ? playback.playerLevel.level() : nil, to: playerLevels)
   }
 
   /// Stops playing and lets go of the movies.

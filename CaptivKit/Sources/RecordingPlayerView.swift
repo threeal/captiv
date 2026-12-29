@@ -3,8 +3,10 @@ import SwiftUI
 /// A recording playing filling the window, on a ``FullWindowPage`` going back to the recordings: the console's movie as
 /// the picture and the player's movie as the camera on it, or filling the window without the console's.
 ///
-/// The controls hold a button playing or pausing, the time played and the length, and a slider moving through the
-/// recording. Space also plays or pauses, and the left and right arrow keys skip back and forward.
+/// The levels of the console's sound and the player's microphone show at the top for each movie with sound, whether or
+/// not the controls do, as they do on the monitor while recording. The controls hold a button playing or pausing, the
+/// time played and the length, and a slider moving through the recording. Space also plays or pauses, and the left and
+/// right arrow keys skip back and forward.
 struct RecordingPlayerView: View {
   /// How often, in seconds, the time played and the slider follow playing.
   private static let refreshInterval = 0.25
@@ -17,6 +19,9 @@ struct RecordingPlayerView: View {
     FullWindowPage(controls: controls, backTitle: "Recordings", back: back) {
       pictures
     } overlay: {
+      levels
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .padding([.top, .horizontal], 12)
       if controls.isVisible {
         TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { _ in
           transport
@@ -43,6 +48,22 @@ struct RecordingPlayerView: View {
       while !Task.isCancelled {
         player.update()
         try? await Task.sleep(for: .seconds(Self.refreshInterval))
+      }
+    }
+  }
+
+  /// The levels of the console's sound and the player's microphone, each while its movie has sound.
+  private var levels: some View {
+    HStack(spacing: TopBarLayout.spacing) {
+      if player.hasConsoleSound {
+        AudioLevelBadge(
+          systemImage: "speaker.wave.2.fill", levels: player.consoleLevels, label: "Audio level",
+          sample: player.sampleConsoleLevel)
+      }
+      if player.hasPlayerSound {
+        AudioLevelBadge(
+          systemImage: "mic.fill", levels: player.playerLevels, label: "Microphone level",
+          sample: player.samplePlayerLevel)
       }
     }
   }

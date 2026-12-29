@@ -377,7 +377,7 @@ private func makeModel(
 }
 
 @Test func levelsStartSilent() {
-  #expect(makeModel().levels == Array(repeating: 0, count: CaptureModel.levelCount))
+  #expect(makeModel().levels == Array(repeating: 0, count: AudioLevels.count))
 }
 
 @Test func sampleLevelScalesDecibelsBetweenSilenceAndFullScale() {
@@ -385,23 +385,23 @@ private func makeModel(
   for _ in 0..<6 {
     model.sampleLevel()
   }
-  #expect(model.levels.count == CaptureModel.levelCount)
+  #expect(model.levels.count == AudioLevels.count)
   #expect(model.levels.suffix(6) == [1, 0.5, 0, 0, 1, 0])
 }
 
 @Test func sampleLevelDropsOldestLevel() {
   let model = makeModel(levels: FixedAudioLevel(decibels: 0))
-  for _ in 0..<CaptureModel.levelCount {
+  for _ in 0..<AudioLevels.count {
     model.sampleLevel()
   }
-  #expect(model.levels == Array(repeating: 1, count: CaptureModel.levelCount))
+  #expect(model.levels == Array(repeating: 1, count: AudioLevels.count))
 }
 
 @Test func sampleMicrophoneLevelTracksMicrophoneApartFromAudio() {
   let model = makeModel(
     levels: FixedAudioLevel(decibels: 0), microphoneLevels: FixedAudioLevel(decibels: -25))
   model.sampleMicrophoneLevel()
-  #expect(model.microphoneLevels.count == CaptureModel.levelCount)
+  #expect(model.microphoneLevels.count == AudioLevels.count)
   #expect(model.microphoneLevels.last == 0.5)
   #expect(model.levels.last == 0)
 }

@@ -33,12 +33,6 @@ public final class CaptureModel {
     var microphoneModeID: String?
   }
 
-  /// How many recent levels ``levels`` keeps.
-  static let levelCount = 24
-
-  /// The level, in dB, shown as silence; anything quieter is shown the same.
-  static let silentDecibels: Float = -50
-
   public let audio: InputSelection
   public let video: InputSelection
 
@@ -132,10 +126,10 @@ public final class CaptureModel {
   public private(set) var hasCameraAccess: Bool?
 
   /// The recent levels of the playing audio input, oldest first, each from 0 for silence to 1 for full scale.
-  public private(set) var levels = Array(repeating: 0.0, count: levelCount)
+  public private(set) var levels = AudioLevels.silent
 
   /// The recent levels of the player's microphone, like ``levels``.
-  public private(set) var microphoneLevels = Array(repeating: 0.0, count: levelCount)
+  public private(set) var microphoneLevels = AudioLevels.silent
 
   /// The width of the video input's picture over its height, in the mode it plays in, or nil while it isn't showing or
   /// that mode isn't known.
@@ -842,19 +836,12 @@ public final class CaptureModel {
 
   /// Reads the playing audio input's level now, adding it to ``levels`` and dropping the oldest.
   public func sampleLevel() {
-    levels = Self.adding(levelSource.level(), to: levels)
+    levels = AudioLevels.adding(levelSource.level(), to: levels)
   }
 
   /// Reads the player's microphone's level now, adding it to ``microphoneLevels`` and dropping the oldest.
   public func sampleMicrophoneLevel() {
-    microphoneLevels = Self.adding(microphoneLevelSource.level(), to: microphoneLevels)
-  }
-
-  /// The given levels without the oldest, and with the given one in dB after them, from 0 for silence, or when there's
-  /// none, to 1 for full scale.
-  private static func adding(_ decibels: Float?, to levels: [Double]) -> [Double] {
-    let level = Double(1 - min(max((decibels ?? silentDecibels) / silentDecibels, 0), 1))
-    return Array(levels.dropFirst()) + [level]
+    microphoneLevels = AudioLevels.adding(microphoneLevelSource.level(), to: microphoneLevels)
   }
 
   /// Plays each selected input whose access is allowed while monitoring, and keeps the Mac awake while any plays.
