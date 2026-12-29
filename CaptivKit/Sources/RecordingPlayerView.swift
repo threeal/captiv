@@ -82,7 +82,7 @@ struct RecordingPlayerView: View {
       .labelStyle(.iconOnly)
       .buttonStyle(.plain)
       .frame(width: 16)
-      Text("\(Self.text(player.currentTime)) / \(Self.text(player.length))")
+      Text("\(minutesAndSeconds(player.currentTime)) / \(minutesAndSeconds(player.length))")
         .monospacedDigit()
       Slider(
         value: Binding(get: { player.currentTime }, set: player.seek(to:)), in: 0...player.length
@@ -94,9 +94,9 @@ struct RecordingPlayerView: View {
     .overlayBadge()
     .padding(.horizontal, 24)
   }
+}
 
-  /// The given number of seconds as minutes and seconds, such as "1:05".
-  private static func text(_ seconds: TimeInterval) -> String {
-    Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
-  }
+/// The given number of seconds as minutes and seconds, such as "1:05".
+func minutesAndSeconds(_ seconds: TimeInterval) -> String {
+  Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
 }

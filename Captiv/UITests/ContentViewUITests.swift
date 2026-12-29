@@ -87,14 +87,13 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(alert.waitForNonExistence(timeout: 5))
     XCTAssert(start.exists)
 
-    // Playing a recording plays and pauses with its button and Space, moves with its slider and the arrow keys, and
-    // goes back to the recordings.
+    // Clicking a recording plays it, which plays and pauses with its button and Space, moves with its slider and the
+    // arrow keys, and goes back to the recordings.
     app.activate()
     app.staticTexts["Recordings"].firstMatch.click()
     let recording = app.descendants(matching: .any)["2026-12-13-21-04-11-482"].firstMatch
     XCTAssert(recording.waitForExistence(timeout: 5))
     recording.click()
-    app.toolbars.buttons["Play"].click()
     let play = app.buttons["Play"]
     XCTAssert(play.waitForExistence(timeout: 5))
     play.click()
@@ -107,15 +106,22 @@ nonisolated final class ContentViewUITests: XCTestCase {
     app.buttons["Back"].click()
     XCTAssert(recording.waitForExistence(timeout: 5))
 
-    // Deleting a recording asks first, keeping it when cancelled.
-    let delete = app.toolbars.buttons["Delete"]
-    delete.click()
+    // A recording's context menu opens it in other apps and shows it in Finder, which the sample recordings don't do,
+    // and deletes it after asking, keeping it when cancelled. Its items are found by their icons, which are their
+    // identifiers, since the Edit menu has its own Delete.
+    recording.rightClick()
+    app.menuItems["arrow.up.forward.app"].click()
+    recording.rightClick()
+    app.menuItems["folder"].click()
+    recording.rightClick()
+    app.menuItems["trash"].click()
     let deletion = app.sheets.firstMatch
     XCTAssert(deletion.staticTexts["Delete this recording?"].waitForExistence(timeout: 5))
     deletion.buttons["Cancel"].click()
     XCTAssert(deletion.waitForNonExistence(timeout: 5))
     XCTAssert(recording.exists)
-    delete.click()
+    recording.rightClick()
+    app.menuItems["trash"].click()
     XCTAssert(deletion.waitForExistence(timeout: 5))
     deletion.buttons["Delete"].click()
     XCTAssert(recording.waitForNonExistence(timeout: 5))
@@ -128,7 +134,6 @@ nonisolated final class ContentViewUITests: XCTestCase {
     let thumbnail = app.descendants(matching: .any)[newest].firstMatch
     XCTAssert(thumbnail.waitForExistence(timeout: 5))
     thumbnail.rightClick()
-    // The Edit menu has its own Delete, so the context menu's is found by its icon, which is its identifier.
     app.menuItems["trash"].click()
     XCTAssert(deletion.staticTexts["Delete this screenshot?"].waitForExistence(timeout: 5))
     deletion.buttons["Cancel"].click()

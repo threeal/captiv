@@ -264,9 +264,14 @@ let mono = AudioMode(id: "mono", sampleRate: 44100, channelCount: 1, bitDepth: 3
 /// Lists the given folders, deleting from them as asked, and records what it was asked to open and show.
 final class FakeRecordingStore: RecordingStore {
   var list: [RecordingFolder]
+  /// How long each movie plays, by its path, leaving one that can't be read out.
+  var durations: [String: TimeInterval] = [:]
+  /// The paths of the movies without a picture.
+  var soundOnly: Set<String> = []
   private(set) var opened: [(fileNames: [String], folder: String)] = []
   private(set) var revealed: [String] = []
   private(set) var deleted: [String] = []
+  private(set) var frameLoads: [(path: String, time: TimeInterval, maxPixelSize: Int)] = []
 
   init(_ list: [RecordingFolder] = []) {
     self.list = list
@@ -287,6 +292,20 @@ final class FakeRecordingStore: RecordingStore {
   func delete(folder name: String) {
     deleted.append(name)
     list.removeAll { $0.name == name }
+  }
+
+  func duration(ofMovieAt path: String) async -> TimeInterval? {
+    durations[path]
+  }
+
+  /// A 1-pixel picture, unless the movie can't be read or has no picture.
+  func frame(ofMovieAt path: String, at time: TimeInterval, maxPixelSize: Int) async -> CGImage? {
+    frameLoads.append((path, time, maxPixelSize))
+    guard durations[path] != nil, !soundOnly.contains(path) else { return nil }
+    return CGContext(
+      data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )?.makeImage()
   }
 }
 

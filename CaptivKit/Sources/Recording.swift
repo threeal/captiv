@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// The folder in the Movies folder that holds the recordings, each in a folder of its own.
@@ -69,15 +70,6 @@ public struct Recording: Identifiable, Equatable {
     info.player.map { _ in moviePath(Self.playerName) }
   }
 
-  /// Which movies it has, such as "Console and player".
-  public var contentsName: String {
-    switch (info.console != nil, info.player != nil) {
-    case (true, true): "Console and player"
-    case (true, false): "Console only"
-    default: "Player only"
-    }
-  }
-
   /// The path among the recordings of its movie with the given name.
   private func moviePath(_ name: String) -> String {
     "\(recordingsFolder)/\(id)/\(Self.movieName(name))"
@@ -102,9 +94,17 @@ public protocol RecordingStore {
 
   /// Deletes the folder with the given name permanently, along with everything in it.
   func delete(folder name: String)
+
+  /// How long the movie at the given path among the recordings plays, in seconds, or nil when it can't be read.
+  func duration(ofMovieAt path: String) async -> TimeInterval?
+
+  /// The frame of the movie at the given path among the recordings at the given number of seconds into it, shrunk to
+  /// fit the given number of pixels on its longer side, or nil when the movie has no picture or can't be read.
+  func frame(ofMovieAt path: String, at time: TimeInterval, maxPixelSize: Int) async -> CGImage?
 }
 
-/// A few recordings that exist only in memory, deleted from there, and opened or shown nowhere.
+/// A few recordings that exist only in memory, each movie a plain picture lasting a minute and a half, deleted from
+/// there, and opened or shown nowhere.
 public final class SampleRecordings: RecordingStore {
   private var list = [
     SampleRecordings.sample(
@@ -145,5 +145,15 @@ public final class SampleRecordings: RecordingStore {
 
   public func delete(folder name: String) {
     list.removeAll { $0.name == name }
+  }
+
+  public func duration(ofMovieAt path: String) async -> TimeInterval? {
+    90
+  }
+
+  public func frame(ofMovieAt path: String, at time: TimeInterval, maxPixelSize: Int) async
+    -> CGImage?
+  {
+    SampleScreenshots.picture(of: path)
   }
 }

@@ -102,18 +102,35 @@ import Testing
   }
 }
 
-@MainActor @Test func recordingsWithOneSelectedAreDrawn() async {
-  let recordings = RecordingLibrary(store: SampleRecordings(), playback: SilentRecordingPlayback())
+@MainActor @Test func recordingsAreDrawn() async {
+  await show(makeStandInModel(), page: .recordings) { _ in
+    await settle()
+  }
+}
+
+@MainActor @Test func recordingsWithoutPicturesOrReadableMoviesAreDrawn() async throws {
+  let sound = RecordingInfo(startedAt: Date(), player: RecordingInfo.Player(start: 0))
+  let unreadable = RecordingInfo(
+    startedAt: Date(timeIntervalSince1970: 0), console: RecordingInfo.Console(start: 0))
+  let store = FakeRecordingStore([
+    RecordingFolder(name: "sound", fileNames: ["player.mov"], info: try sound.jsonData()),
+    RecordingFolder(
+      name: "unreadable", fileNames: ["console.mov"], info: try unreadable.jsonData()),
+  ])
+  store.durations = ["Captiv/sound/player.mov": 30]
+  store.soundOnly = ["Captiv/sound/player.mov"]
+  let recordings = RecordingLibrary(store: store, playback: SilentRecordingPlayback())
   await show(makeStandInModel(), recordings: recordings, page: .recordings) { _ in
-    recordings.selectedID = recordings.recordings.first?.id
+    await settle()
   }
 }
 
 @MainActor @Test func deletingARecordingAsksInASheet() async {
   let recordings = RecordingLibrary(store: SampleRecordings(), playback: SilentRecordingPlayback())
   await show(makeStandInModel(), recordings: recordings, page: .recordings) { window in
-    recordings.selectedID = recordings.recordings.first?.id
-    recordings.confirmDeletingSelected()
+    if let first = recordings.recordings.first {
+      recordings.confirmDeleting(first.id)
+    }
     await settle()
     #expect(window.attachedSheet != nil)
   }
@@ -176,8 +193,7 @@ import Testing
   await show(makeStandInModel(), recordings: recordings, controls: controls, page: .recordings) {
     _ in
     for recording in recordings.recordings {
-      recordings.selectedID = recording.id
-      recordings.playSelected()
+      recordings.play(recording.id)
       await settle()
       controls.hide()
       await settle()
@@ -201,8 +217,7 @@ import Testing
   ])
   let recordings = RecordingLibrary(store: store, playback: SilentRecordingPlayback())
   await show(makeStandInModel(), recordings: recordings, page: .recordings) { _ in
-    recordings.selectedID = "camera"
-    recordings.playSelected()
+    recordings.play("camera")
   }
 }
 
