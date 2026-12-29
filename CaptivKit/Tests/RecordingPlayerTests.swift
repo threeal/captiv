@@ -72,13 +72,14 @@ private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil, hasSou
   #expect(playback.paused == [MovieTimes(console: 0, player: -0.5)])
   #expect(recordingPlayer.length == 60)
   #expect(recordingPlayer.consoleAspectRatio == consoleMovie.aspectRatio)
+  #expect(recordingPlayer.screenAspectRatio == consoleMovie.aspectRatio)
   #expect(recordingPlayer.cameraAspectRatio == playerMovie.aspectRatio)
   #expect(recordingPlayer.cameraPlacement == storedCamera.placement)
   #expect(recordingPlayer.consolePreview is BlankVideoPreview)
   #expect(recordingPlayer.playerPreview is BlankVideoPreview)
 }
 
-@Test func cameraFillsTheWindowWithoutTheConsole() async throws {
+@Test func cameraSitsOnAnEmptyScreenWithoutTheConsole() async throws {
   let playback = FakeRecordingPlayback(LoadedMovies(player: playerMovie))
   let recordingPlayer = RecordingPlayer(
     recording: try recording(
@@ -89,8 +90,9 @@ private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil, hasSou
   await recordingPlayer.load()
   #expect(playback.mirrored == [false])
   #expect(recordingPlayer.consoleAspectRatio == nil)
+  #expect(recordingPlayer.screenAspectRatio == RecordingPlayer.emptyScreenAspectRatio)
   #expect(recordingPlayer.cameraAspectRatio == playerMovie.aspectRatio)
-  #expect(recordingPlayer.cameraPlacement == nil)
+  #expect(recordingPlayer.cameraPlacement == .standard)
 }
 
 @Test func microphoneAloneShowsNoCamera() async throws {
