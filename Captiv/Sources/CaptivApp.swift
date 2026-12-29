@@ -9,12 +9,15 @@ struct CaptivApp: App {
   @NSApplicationDelegateAdaptor private var quitConfirmation: QuitConfirmation
   @State private var model = makeCaptureModel()
   @State private var recordings = makeRecordingLibrary()
+  @State private var screenshots = makeScreenshotLibrary()
   @State private var controls = ControlsVisibility(hideDelay: pointerHideDelay())
 
   var body: some Scene {
     Window("Captiv", id: "viewer") {
-      ContentView(model: model, recordings: recordings, controls: controls)
-        .onAppear { quitConfirmation.model = model }
+      ContentView(
+        model: model, recordings: recordings, screenshots: screenshots, controls: controls
+      )
+      .onAppear { quitConfirmation.model = model }
     }
     .windowBackgroundDragBehavior(.enabled)
     .defaultSize(width: 960, height: 540)
@@ -91,6 +94,14 @@ private func makeRecordingLibrary() -> RecordingLibrary {
     return RecordingLibrary(store: SampleRecordings())
   }
   return RecordingLibrary(store: MoviesRecordingStore())
+}
+
+/// Shows the screenshots in the Pictures folder, unless running on stand-ins, which show a few sample ones instead.
+private func makeScreenshotLibrary() -> ScreenshotLibrary {
+  if usesStandIns() {
+    return ScreenshotLibrary(store: SampleScreenshots())
+  }
+  return ScreenshotLibrary(store: PicturesScreenshotStore())
 }
 
 /// How long the pointer stays still over the monitor before hiding: 3 seconds, unless the UI tests give another

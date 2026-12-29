@@ -17,6 +17,7 @@ import Testing
 @MainActor private func show(
   _ model: CaptureModel,
   recordings: RecordingLibrary = RecordingLibrary(store: SampleRecordings()),
+  screenshots: ScreenshotLibrary = ScreenshotLibrary(store: SampleScreenshots()),
   controls: ControlsVisibility = ControlsVisibility(hideDelay: .seconds(60)),
   page: ContentView.Page = .capture,
   while action: (NSWindow) async -> Void
@@ -26,7 +27,9 @@ import Testing
     styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
   window.isReleasedWhenClosed = false
   window.contentView = NSHostingView(
-    rootView: ContentView(model: model, recordings: recordings, controls: controls, page: page))
+    rootView: ContentView(
+      model: model, recordings: recordings, screenshots: screenshots, controls: controls,
+      page: page))
   window.orderFront(nil)
   await settle()
   await action(window)
@@ -119,6 +122,49 @@ import Testing
   await show(
     makeStandInModel(), recordings: RecordingLibrary(store: FakeRecordingStore()), page: .recordings
   ) { _ in }
+}
+
+@MainActor @Test func screenshotsAreDrawn() async {
+  await show(makeStandInModel(), page: .screenshots) { _ in }
+}
+
+@MainActor @Test func deletingAScreenshotAsksInASheet() async {
+  let screenshots = ScreenshotLibrary(store: SampleScreenshots())
+  await show(makeStandInModel(), screenshots: screenshots, page: .screenshots) { window in
+    if let first = screenshots.screenshots.first {
+      screenshots.confirmDeleting(first.id)
+    }
+    await settle()
+    #expect(window.attachedSheet != nil)
+  }
+}
+
+@MainActor @Test func noScreenshotsAreDrawn() async {
+  await show(
+    makeStandInModel(), screenshots: ScreenshotLibrary(store: FakeScreenshotStore()),
+    page: .screenshots
+  ) { _ in }
+}
+
+@MainActor @Test func viewingScreenshotsIsDrawn() async {
+  let screenshots = ScreenshotLibrary(store: SampleScreenshots())
+  let controls = ControlsVisibility(hideDelay: .seconds(60))
+  await show(
+    makeStandInModel(), screenshots: screenshots, controls: controls, page: .screenshots
+  ) { window in
+    if let first = screenshots.screenshots.first {
+      screenshots.view(first.id)
+    }
+    await settle()
+    controls.hide()
+    await settle()
+    controls.show()
+    screenshots.showNext()
+    await settle()
+    screenshots.confirmDeletingViewed()
+    await settle()
+    #expect(window.attachedSheet != nil)
+  }
 }
 
 @MainActor @Test func windowClosesWhileNotRecording() async {

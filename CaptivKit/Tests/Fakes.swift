@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 @testable import CaptivKit
@@ -286,5 +287,42 @@ final class FakeRecordingStore: RecordingStore {
   func delete(folder name: String) {
     deleted.append(name)
     list.removeAll { $0.name == name }
+  }
+}
+
+/// Lists the given files, deleting from them as asked, with a 1-pixel picture for each, counting the thumbnails it was
+/// asked to load and at which size.
+final class FakeScreenshotStore: ScreenshotStore {
+  var list: [ScreenshotFile]
+  private(set) var thumbnailLoads: [(name: String, maxPixelSize: Int)] = []
+  private(set) var deleted: [String] = []
+
+  init(_ list: [ScreenshotFile] = []) {
+    self.list = list
+  }
+
+  func files() -> [ScreenshotFile] {
+    list
+  }
+
+  func thumbnail(of name: String, maxPixelSize: Int) async -> CGImage? {
+    thumbnailLoads.append((name, maxPixelSize))
+    return Self.picture()
+  }
+
+  func image(of name: String) async -> CGImage? {
+    Self.picture()
+  }
+
+  func delete(_ name: String) {
+    deleted.append(name)
+    list.removeAll { $0.name == name }
+  }
+
+  private static func picture() -> CGImage? {
+    CGContext(
+      data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )?.makeImage()
   }
 }

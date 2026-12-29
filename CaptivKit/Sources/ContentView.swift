@@ -1,17 +1,19 @@
 import SwiftUI
 
-/// Captiv's window: regular pages chosen in a sidebar, capture setup and the recordings, or a page filling the window,
-/// such as the monitor while monitoring, with the window's buttons hiding along with that page's controls.
+/// Captiv's window: regular pages chosen in a sidebar, capture setup, the recordings, and the screenshots, or a page
+/// filling the window, the monitor while monitoring or a screenshot while viewing one, with the window's buttons hiding
+/// along with that page's controls.
 ///
 /// The inputs are listed from the start, and listed again whenever one connects or disconnects.
 public struct ContentView: View {
   /// A regular page, chosen in the sidebar.
   public enum Page: Hashable {
-    case capture, recordings
+    case capture, recordings, screenshots
   }
 
   private let model: CaptureModel
   private let recordings: RecordingLibrary
+  private let screenshots: ScreenshotLibrary
   private let controls: ControlsVisibility
 
   /// The page chosen in the sidebar, which is capture setup while none is.
@@ -19,11 +21,12 @@ public struct ContentView: View {
 
   /// Captiv's window, starting on the given page.
   public init(
-    model: CaptureModel, recordings: RecordingLibrary, controls: ControlsVisibility,
-    page: Page = .capture
+    model: CaptureModel, recordings: RecordingLibrary, screenshots: ScreenshotLibrary,
+    controls: ControlsVisibility, page: Page = .capture
   ) {
     self.model = model
     self.recordings = recordings
+    self.screenshots = screenshots
     self.controls = controls
     _page = State(initialValue: page)
   }
@@ -32,17 +35,22 @@ public struct ContentView: View {
     Group {
       if model.isMonitoring {
         MonitorView(model: model, controls: controls)
+      } else if let screenshot = screenshots.viewed {
+        ScreenshotView(library: screenshots, screenshot: screenshot, controls: controls)
       } else {
         NavigationSplitView {
           List(selection: $page) {
             Label("Capture", systemImage: "video").tag(Page.capture)
             Label("Recordings", systemImage: "film.stack").tag(Page.recordings)
+            Label("Screenshots", systemImage: "photo.on.rectangle").tag(Page.screenshots)
           }
           .navigationSplitViewColumnWidth(min: 160, ideal: 180)
         } detail: {
           switch page {
           case .recordings:
             RecordingsView(library: recordings)
+          case .screenshots:
+            ScreenshotsView(library: screenshots)
           default:
             CaptureSetupView(model: model)
           }
@@ -50,7 +58,9 @@ public struct ContentView: View {
       }
     }
     .frame(minWidth: 640, minHeight: 360)
-    .windowButtonsHidden(model.isMonitoring && !controls.isVisible)
+    .windowButtonsHidden(
+      (model.isMonitoring || screenshots.viewed != nil) && !controls.isVisible
+    )
     .background(WindowCloseGuard(model: model))
     .task {
       model.refresh()
@@ -84,6 +94,7 @@ public struct ContentView: View {
       settings: InertSettingsStore()
     ),
     recordings: RecordingLibrary(store: SampleRecordings()),
+    screenshots: ScreenshotLibrary(store: SampleScreenshots()),
     controls: ControlsVisibility(hideDelay: .seconds(3))
   )
 }
