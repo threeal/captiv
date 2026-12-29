@@ -48,18 +48,6 @@ public struct Recording: Identifiable, Equatable {
     self.info = info
   }
 
-  /// The names of its movies, the console's first.
-  public var movieNames: [String] {
-    var names: [String] = []
-    if info.console != nil {
-      names.append(Self.movieName(Self.consoleName))
-    }
-    if info.player != nil {
-      names.append(Self.movieName(Self.playerName))
-    }
-    return names
-  }
-
   /// The path of the console's movie among the recordings, or nil when it has none.
   public var consolePath: String? {
     info.console.map { _ in moviePath(Self.consoleName) }
@@ -86,12 +74,6 @@ public protocol RecordingStore {
   /// The folders among the recordings, in no particular order.
   func folders() -> [RecordingFolder]
 
-  /// Opens the files with the given names in the folder with the given name, each in its default app.
-  func open(_ fileNames: [String], inFolder name: String)
-
-  /// Shows the folder with the given name in Finder.
-  func reveal(folder name: String)
-
   /// Deletes the folder with the given name permanently, along with everything in it.
   func delete(folder name: String)
 
@@ -104,7 +86,7 @@ public protocol RecordingStore {
 }
 
 /// A few recordings that exist only in memory, each movie a plain picture lasting a minute and a half, deleted from
-/// there, and opened or shown nowhere.
+/// there.
 public final class SampleRecordings: RecordingStore {
   private var list = [
     SampleRecordings.sample(
@@ -138,10 +120,6 @@ public final class SampleRecordings: RecordingStore {
   public func folders() -> [RecordingFolder] {
     list
   }
-
-  public func open(_ fileNames: [String], inFolder name: String) {}
-
-  public func reveal(folder name: String) {}
 
   public func delete(folder name: String) {
     list.removeAll { $0.name == name }

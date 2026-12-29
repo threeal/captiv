@@ -34,21 +34,18 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
   return try folder(name, fileNames, console: console, player: player)
 }
 
-@Test func recordingTakesItsStartAndMoviesFromItsInfo() throws {
-  let both = try #require(
+@Test func recordingTakesItsStartFromItsInfo() throws {
+  let recording = try #require(
     Recording(folder: try folder("2026-12-13-21-04-11-482", console: true, player: true)))
-  #expect(both.id == "2026-12-13-21-04-11-482")
-  #expect(both.info.startedAt == (try start("2026-12-13-21-04-11-482")))
-  #expect(both.movieNames == ["console.mov", "player.mov"])
+  #expect(recording.id == "2026-12-13-21-04-11-482")
+  #expect(recording.info.startedAt == (try start("2026-12-13-21-04-11-482")))
+}
 
-  let console = try #require(
-    Recording(folder: try folder("2026-12-12-20-30-05-019", console: true)))
-  #expect(console.movieNames == ["console.mov"])
-
-  let player = try #require(
+@Test func folderHoldingOtherFilesBesidesItsMoviesIsStillARecording() throws {
+  #expect(
     Recording(
-      folder: try folder("2026-12-11-08-00-00-000", ["player.mov", "notes.txt"], player: true)))
-  #expect(player.movieNames == ["player.mov"])
+      folder: try folder("2026-12-11-08-00-00-000", ["player.mov", "notes.txt"], player: true))
+      != nil)
 }
 
 @Test func folderWithoutReadableInfoIsNotARecording() {
@@ -92,22 +89,6 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
     library.recordings.map(\.id) == [
       "2026-12-13-21-04-11-482", "2026-12-12-20-30-05-019", "2026-12-01-08-00-00-000",
     ])
-}
-
-@Test func libraryOpensAndRevealsTheRecordingAskedFor() throws {
-  let store = FakeRecordingStore([
-    try folder("2026-12-13-21-04-11-482", console: true, player: true)
-  ])
-  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
-  library.refresh()
-  library.open("missing")
-  #expect(store.opened.isEmpty)
-
-  library.open("2026-12-13-21-04-11-482")
-  library.reveal("2026-12-13-21-04-11-482")
-  #expect(store.opened.map(\.fileNames) == [["console.mov", "player.mov"]])
-  #expect(store.opened.map(\.folder) == ["2026-12-13-21-04-11-482"])
-  #expect(store.revealed == ["2026-12-13-21-04-11-482"])
 }
 
 @Test func libraryDeletesARecordingAfterAsking() throws {

@@ -58,15 +58,13 @@ import Testing
   recorder.stopRecording()
 }
 
-@Test func sampleRecordingsListAFewWithPicturesThatCanOnlyBeDeleted() async {
+@Test func sampleRecordingsListAFewWithPicturesThatCanBeDeleted() async {
   let recordings = SampleRecordings()
   let names = recordings.folders().map(\.name)
   #expect(names.count == 2)
   #expect(recordings.folders().compactMap(Recording.init(folder:)).count == 2)
   #expect(await recordings.duration(ofMovieAt: "console.mov") == 90)
   #expect(await recordings.frame(ofMovieAt: "console.mov", at: 1, maxPixelSize: 480) != nil)
-  recordings.open(["console.mov"], inFolder: names[0])
-  recordings.reveal(folder: names[0])
   recordings.delete(folder: names[0])
   #expect(recordings.folders().map(\.name) == [names[1]])
 }

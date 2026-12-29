@@ -1,9 +1,8 @@
 import AVFoundation
-import AppKit
 import CaptivKit
 
 /// Finds the recordings' folders in the Movies folder, reads their movies' lengths and frames away from the main thread,
-/// opens their files in other apps, shows them in Finder, and deletes them.
+/// and deletes them.
 public struct MoviesRecordingStore: RecordingStore {
   public init() {}
 
@@ -24,17 +23,6 @@ public struct MoviesRecordingStore: RecordingStore {
         info: try? Data(contentsOf: url.appending(path: RecordingInfo.fileName))
       )
     }
-  }
-
-  public func open(_ fileNames: [String], inFolder name: String) {
-    let folder = folderURL(name)
-    for fileName in fileNames {
-      NSWorkspace.shared.open(folder.appending(path: fileName))
-    }
-  }
-
-  public func reveal(folder name: String) {
-    NSWorkspace.shared.activateFileViewerSelecting([folderURL(name)])
   }
 
   public func delete(folder name: String) {
