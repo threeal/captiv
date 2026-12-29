@@ -68,6 +68,16 @@ import Testing
   #expect(recordings.folders().map(\.name) == [names[1]])
 }
 
+@Test func sampleScreenshotsListAFewWithPicturesThatCanBeDeleted() async {
+  let screenshots = SampleScreenshots()
+  let names = screenshots.files().map(\.name)
+  #expect(names.count == 3)
+  #expect(await screenshots.thumbnail(of: names[0], maxPixelSize: 480) != nil)
+  #expect(await screenshots.image(of: names[0]) != nil)
+  screenshots.delete(names[0])
+  #expect(screenshots.files().map(\.name) == Array(names.dropFirst()))
+}
+
 @Test func inertRecordingInfoSaverKeepsNothing() {
   InertRecordingInfoSaver().save(
     RecordingInfo(startedAt: Date()), inFolder: "Captiv/2026-12-13-21-04-11-482")

@@ -105,6 +105,40 @@ nonisolated final class ContentViewUITests: XCTestCase {
     deletion.buttons["Delete"].click()
     XCTAssert(recording.waitForNonExistence(timeout: 5))
 
+    // Deleting a screenshot from its context menu asks first, keeping it when cancelled.
+    app.staticTexts["Screenshots"].firstMatch.click()
+    let newest = "captiv-2026-12-13-21-05-30-120.png"
+    let middle = "captiv-2026-12-13-21-02-14-907.png"
+    let oldest = "captiv-2026-12-12-20-41-52-336.png"
+    let thumbnail = app.descendants(matching: .any)[newest].firstMatch
+    XCTAssert(thumbnail.waitForExistence(timeout: 5))
+    thumbnail.rightClick()
+    // The Edit menu has its own Delete, so the context menu's is found by its icon, which is its identifier.
+    app.menuItems["trash"].click()
+    XCTAssert(deletion.staticTexts["Delete this screenshot?"].waitForExistence(timeout: 5))
+    deletion.buttons["Cancel"].click()
+    XCTAssert(deletion.waitForNonExistence(timeout: 5))
+
+    // Clicking a screenshot views it, the arrow keys step between them, and deleting it views the next one.
+    thumbnail.click()
+    let viewed = app.descendants(matching: .any)
+    XCTAssert(viewed[newest].firstMatch.waitForExistence(timeout: 5))
+    app.typeKey(.rightArrow, modifierFlags: [])
+    XCTAssert(viewed[middle].firstMatch.waitForExistence(timeout: 5))
+    app.typeKey(.leftArrow, modifierFlags: [])
+    XCTAssert(viewed[newest].firstMatch.waitForExistence(timeout: 5))
+    app.typeKey(.rightArrow, modifierFlags: [])
+    XCTAssert(viewed[middle].firstMatch.waitForExistence(timeout: 5))
+    app.buttons["Delete"].firstMatch.click()
+    XCTAssert(deletion.waitForExistence(timeout: 5))
+    deletion.buttons["Delete"].click()
+    XCTAssert(viewed[oldest].firstMatch.waitForExistence(timeout: 5))
+
+    // Going back shows the thumbnails, without the deleted one.
+    app.buttons["Back"].click()
+    XCTAssert(thumbnail.waitForExistence(timeout: 5))
+    XCTAssertFalse(viewed[middle].firstMatch.exists)
+
     // Closing the window while not recording quits at once.
     app.windows.firstMatch.buttons[XCUIIdentifierCloseWindow].click()
     XCTAssert(app.wait(for: .notRunning, timeout: 10))
