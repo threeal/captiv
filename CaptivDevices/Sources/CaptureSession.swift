@@ -91,13 +91,16 @@ public nonisolated final class CaptureSession: CapturePlayback, CaptureRecorder,
     recorder.recordingStart()
   }
 
-  /// Saves the newest video frame at its full size as a PNG, away from the main thread since encoding takes a moment.
+  /// Saves the newest video frame at its full size as a PNG in the screenshots' folder, making the folder when it's
+  /// missing, away from the main thread since encoding takes a moment.
   @concurrent public func saveScreenshot() async -> Bool {
     guard let frame = recorder.latestVideoFrame(),
       let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
     else { return false }
-    let url = userFileURL(in: "Pictures", named: "\(captureFileName(at: Date())).png")
+    let url = userFileURL(in: "Pictures", named: screenshotPath(at: Date()))
     do {
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       try imageContext.writePNGRepresentation(
         of: CIImage(cvPixelBuffer: frame), to: url, format: .RGBA8, colorSpace: colorSpace)
       return true

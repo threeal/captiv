@@ -122,9 +122,9 @@ nonisolated final class ContentViewUITests: XCTestCase {
 
     // Deleting a screenshot from its context menu asks first, keeping it when cancelled.
     app.staticTexts["Screenshots"].firstMatch.click()
-    let newest = "captiv-2026-12-13-21-05-30-120.png"
-    let middle = "captiv-2026-12-13-21-02-14-907.png"
-    let oldest = "captiv-2026-12-12-20-41-52-336.png"
+    let newest = "2026-12-13-21-05-30-120.png"
+    let middle = "2026-12-13-21-02-14-907.png"
+    let oldest = "2026-12-12-20-41-52-336.png"
     let thumbnail = app.descendants(matching: .any)[newest].firstMatch
     XCTAssert(thumbnail.waitForExistence(timeout: 5))
     thumbnail.rightClick()
