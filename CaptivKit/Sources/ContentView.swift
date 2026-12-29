@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Captiv's window: regular pages chosen in a sidebar, capture setup, the recordings, and the screenshots, or a page
-/// filling the window, the monitor while monitoring or a screenshot while viewing one, with the window's buttons hiding
-/// along with that page's controls.
+/// filling the window, the monitor while monitoring, a recording while playing one, or a screenshot while viewing one,
+/// with the window's buttons hiding along with that page's controls.
 ///
 /// The inputs are listed from the start, and listed again whenever one connects or disconnects.
 public struct ContentView: View {
@@ -35,6 +35,8 @@ public struct ContentView: View {
     Group {
       if model.isMonitoring {
         MonitorView(model: model, controls: controls)
+      } else if let player = recordings.player {
+        RecordingPlayerView(player: player, controls: controls, back: recordings.closePlayer)
       } else if let screenshot = screenshots.viewed {
         ScreenshotView(library: screenshots, screenshot: screenshot, controls: controls)
       } else {
@@ -59,7 +61,8 @@ public struct ContentView: View {
     }
     .frame(minWidth: 640, minHeight: 360)
     .windowButtonsHidden(
-      (model.isMonitoring || screenshots.viewed != nil) && !controls.isVisible
+      (model.isMonitoring || recordings.player != nil || screenshots.viewed != nil)
+        && !controls.isVisible
     )
     .background(WindowCloseGuard(model: model))
     .task {
@@ -93,7 +96,7 @@ public struct ContentView: View {
       cameraAccess: FixedCaptureAccess(allowed: true),
       settings: InertSettingsStore()
     ),
-    recordings: RecordingLibrary(store: SampleRecordings()),
+    recordings: RecordingLibrary(store: SampleRecordings(), playback: SilentRecordingPlayback()),
     screenshots: ScreenshotLibrary(store: SampleScreenshots()),
     controls: ControlsVisibility(hideDelay: .seconds(3))
   )

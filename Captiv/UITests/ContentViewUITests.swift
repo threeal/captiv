@@ -87,12 +87,27 @@ nonisolated final class ContentViewUITests: XCTestCase {
     XCTAssert(alert.waitForNonExistence(timeout: 5))
     XCTAssert(start.exists)
 
-    // Deleting a recording asks first, keeping it when cancelled.
+    // Playing a recording plays and pauses with its button and Space, moves with its slider and the arrow keys, and
+    // goes back to the recordings.
     app.activate()
     app.staticTexts["Recordings"].firstMatch.click()
     let recording = app.descendants(matching: .any)["2026-12-13-21-04-11-482"].firstMatch
     XCTAssert(recording.waitForExistence(timeout: 5))
     recording.click()
+    app.toolbars.buttons["Play"].click()
+    let play = app.buttons["Play"]
+    XCTAssert(play.waitForExistence(timeout: 5))
+    play.click()
+    XCTAssert(app.buttons["Pause"].waitForExistence(timeout: 5))
+    app.typeKey(" ", modifierFlags: [])
+    XCTAssert(play.waitForExistence(timeout: 5))
+    app.sliders["Position"].adjust(toNormalizedSliderPosition: 0.5)
+    app.typeKey(.rightArrow, modifierFlags: [])
+    app.typeKey(.leftArrow, modifierFlags: [])
+    app.buttons["Back"].click()
+    XCTAssert(recording.waitForExistence(timeout: 5))
+
+    // Deleting a recording asks first, keeping it when cancelled.
     let delete = app.toolbars.buttons["Delete"]
     delete.click()
     let deletion = app.sheets.firstMatch

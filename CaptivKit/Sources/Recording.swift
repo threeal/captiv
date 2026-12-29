@@ -59,6 +59,16 @@ public struct Recording: Identifiable, Equatable {
     return names
   }
 
+  /// The path of the console's movie among the recordings, or nil when it has none.
+  public var consolePath: String? {
+    info.console.map { _ in moviePath(Self.consoleName) }
+  }
+
+  /// The path of the player's movie among the recordings, or nil when it has none.
+  public var playerPath: String? {
+    info.player.map { _ in moviePath(Self.playerName) }
+  }
+
   /// Which movies it has, such as "Console and player".
   public var contentsName: String {
     switch (info.console != nil, info.player != nil) {
@@ -66,6 +76,11 @@ public struct Recording: Identifiable, Equatable {
     case (true, false): "Console only"
     default: "Player only"
     }
+  }
+
+  /// The path among the recordings of its movie with the given name.
+  private func moviePath(_ name: String) -> String {
+    "\(recordingsFolder)/\(id)/\(Self.movieName(name))"
   }
 
   /// The file name of the movie with the given name.

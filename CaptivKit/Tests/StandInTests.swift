@@ -79,6 +79,22 @@ import Testing
   #expect(screenshots.fileNames() == Array(names.dropFirst()))
 }
 
+@Test func silentRecordingPlaybackLoadsTheMoviesAskedForAndPlaysNothing() async {
+  let playback = SilentRecordingPlayback()
+  #expect(
+    await playback.load(console: "console.mov", player: nil)
+      == LoadedMovies(console: LoadedMovie(duration: 90, aspectRatio: 16 / 9)))
+  #expect(
+    await playback.load(console: nil, player: "player.mov")
+      == LoadedMovies(player: LoadedMovie(duration: 90, aspectRatio: 4 / 3)))
+  #expect(playback.consolePreview is BlankVideoPreview)
+  #expect(playback.playerPreview is BlankVideoPreview)
+  playback.mirrorPlayer(true)
+  playback.pause(at: MovieTimes(console: 0))
+  playback.play(from: MovieTimes(console: 0), at: Date())
+  playback.stop()
+}
+
 @Test func inertRecordingInfoSaverKeepsNothing() {
   InertRecordingInfoSaver().save(
     RecordingInfo(startedAt: Date()), inFolder: "Captiv/2026-12-13-21-04-11-482")
