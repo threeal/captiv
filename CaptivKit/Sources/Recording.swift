@@ -14,14 +14,10 @@ public struct RecordingFolder: Equatable {
   /// What the folder's info file holds, or nil when it has none or it can't be read.
   public var info: Data?
 
-  /// When the folder was made.
-  public var created: Date
-
-  public init(name: String, fileNames: Set<String>, info: Data? = nil, created: Date) {
+  public init(name: String, fileNames: Set<String>, info: Data?) {
     self.name = name
     self.fileNames = fileNames
     self.info = info
-    self.created = created
   }
 }
 
@@ -36,24 +32,19 @@ public struct Recording: Identifiable, Equatable {
   /// The name of its folder.
   public let id: String
 
-  /// Its info, holding a file only when the folder has its movie.
+  /// Its info, naming the movies in its folder.
   public let info: RecordingInfo
 
-  /// The recording in the given folder, or nil when the folder has neither movie, since it then isn't one.
-  ///
-  /// When its info can't tell when it started, the time comes from the folder's name, or from when the folder was made
-  /// when the name isn't a time either.
+  /// The recording in the given folder, or nil when the folder isn't one: its info is missing or can't be read, names
+  /// neither movie, or names a movie the folder doesn't have.
   public init?(folder: RecordingFolder) {
-    let hasConsole = folder.fileNames.contains(Self.movieName(Self.consoleName))
-    let hasPlayer = folder.fileNames.contains(Self.movieName(Self.playerName))
-    guard hasConsole || hasPlayer else { return nil }
+    guard let json = folder.info, let info = RecordingInfo(json: json),
+      info.console != nil || info.player != nil,
+      info.console == nil || folder.fileNames.contains(Self.movieName(Self.consoleName)),
+      info.player == nil || folder.fileNames.contains(Self.movieName(Self.playerName))
+    else { return nil }
     id = folder.name
-    info = RecordingInfo(
-      json: folder.info,
-      startedAt: captureDate(fromTimestamp: folder.name) ?? folder.created,
-      hasConsole: hasConsole,
-      hasPlayer: hasPlayer
-    )
+    self.info = info
   }
 
   /// The names of its movies, the console's first.
@@ -101,13 +92,31 @@ public protocol RecordingStore {
 /// A few recordings that exist only in memory, deleted from there, and opened or shown nowhere.
 public final class SampleRecordings: RecordingStore {
   private var list = [
-    RecordingFolder(
-      name: "2026-12-13-21-04-11-482", fileNames: ["console.mov", "player.mov"],
-      created: Date(timeIntervalSince1970: 0)),
-    RecordingFolder(
-      name: "2026-12-12-20-30-05-019", fileNames: ["console.mov"],
-      created: Date(timeIntervalSince1970: 0)),
+    SampleRecordings.sample(
+      "2026-12-13-21-04-11-482",
+      RecordingInfo(
+        startedAt: Date(timeIntervalSince1970: 1_797_170_651.482),
+        console: RecordingInfo.Console(start: 0),
+        player: RecordingInfo.Player(
+          start: 0.02, camera: RecordingInfo.Camera(placement: .standard, mirrored: true)))),
+    SampleRecordings.sample(
+      "2026-12-12-20-30-05-019",
+      RecordingInfo(
+        startedAt: Date(timeIntervalSince1970: 1_797_082_205.019),
+        console: RecordingInfo.Console(start: 0))),
   ]
+
+  /// A folder with the given name holding the movies the given info names, along with the info.
+  private static func sample(_ name: String, _ info: RecordingInfo) -> RecordingFolder {
+    var fileNames: Set<String> = []
+    if info.console != nil {
+      fileNames.insert("console.mov")
+    }
+    if info.player != nil {
+      fileNames.insert("player.mov")
+    }
+    return RecordingFolder(name: name, fileNames: fileNames, info: try? info.jsonData())
+  }
 
   public init() {}
 

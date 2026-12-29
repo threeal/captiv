@@ -1,20 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// A file among the screenshots, before it's known whether it is one.
-public struct ScreenshotFile: Equatable {
-  /// The file's name, such as "captiv-2026-12-13-21-04-11-482.png".
-  public var name: String
-
-  /// When the file was made.
-  public var created: Date
-
-  public init(name: String, created: Date) {
-    self.name = name
-    self.created = created
-  }
-}
-
 /// A screenshot Captiv saved, known by its file's name.
 public struct Screenshot: Identifiable, Equatable {
   /// The extension of each screenshot's file.
@@ -26,24 +12,23 @@ public struct Screenshot: Identifiable, Equatable {
   /// When it was taken.
   public let takenAt: Date
 
-  /// The screenshot in the given file, or nil when the file isn't named like one Captiv saves.
-  ///
-  /// The time it was taken comes from the file's name, or from when the file was made when the name doesn't hold one.
-  public init?(file: ScreenshotFile) {
-    guard file.name.hasPrefix(screenshotFilePrefix), file.name.hasSuffix(Self.fileExtension) else {
-      return nil
-    }
-    id = file.name
-    let timestamp = file.name.dropFirst(screenshotFilePrefix.count).dropLast(
+  /// The screenshot in the file with the given name, such as "captiv-2026-12-13-21-04-11-482.png", taken at the time
+  /// the name holds, or nil when the file isn't named like one Captiv saves.
+  public init?(fileName: String) {
+    let timestamp = fileName.dropFirst(screenshotFilePrefix.count).dropLast(
       Self.fileExtension.count)
-    takenAt = captureDate(fromTimestamp: String(timestamp)) ?? file.created
+    guard fileName.hasPrefix(screenshotFilePrefix), fileName.hasSuffix(Self.fileExtension),
+      let takenAt = captureDate(fromTimestamp: String(timestamp))
+    else { return nil }
+    id = fileName
+    self.takenAt = takenAt
   }
 }
 
 /// Finds the screenshots' files, loads their pictures, and deletes them.
 public protocol ScreenshotStore {
-  /// The files where the screenshots are saved, screenshots or not, in no particular order.
-  func files() -> [ScreenshotFile]
+  /// The names of the files where the screenshots are saved, screenshots or not, in no particular order.
+  func fileNames() -> [String]
 
   /// The picture in the file with the given name, shrunk to fit the given number of pixels on its longer side, or nil
   /// when it can't be read.
@@ -59,17 +44,14 @@ public protocol ScreenshotStore {
 /// A few screenshots that exist only in memory, each a plain picture of its own color, deleted from there.
 public final class SampleScreenshots: ScreenshotStore {
   private var list = [
-    ScreenshotFile(
-      name: "captiv-2026-12-13-21-05-30-120.png", created: Date(timeIntervalSince1970: 0)),
-    ScreenshotFile(
-      name: "captiv-2026-12-13-21-02-14-907.png", created: Date(timeIntervalSince1970: 0)),
-    ScreenshotFile(
-      name: "captiv-2026-12-12-20-41-52-336.png", created: Date(timeIntervalSince1970: 0)),
+    "captiv-2026-12-13-21-05-30-120.png",
+    "captiv-2026-12-13-21-02-14-907.png",
+    "captiv-2026-12-12-20-41-52-336.png",
   ]
 
   public init() {}
 
-  public func files() -> [ScreenshotFile] {
+  public func fileNames() -> [String] {
     list
   }
 
@@ -82,7 +64,7 @@ public final class SampleScreenshots: ScreenshotStore {
   }
 
   public func delete(_ name: String) {
-    list.removeAll { $0.name == name }
+    list.removeAll { $0 == name }
   }
 
   /// A small picture in a color picked from the given name, with a lighter box in its middle.

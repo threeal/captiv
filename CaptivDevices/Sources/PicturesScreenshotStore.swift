@@ -6,17 +6,10 @@ import ImageIO
 public struct PicturesScreenshotStore: ScreenshotStore {
   public init() {}
 
-  public func files() -> [ScreenshotFile] {
-    let urls =
-      (try? FileManager.default.contentsOfDirectory(
-        at: userFileURL(in: "Pictures", named: ""), includingPropertiesForKeys: [.creationDateKey],
-        options: .skipsHiddenFiles)) ?? []
-    return urls.map { url in
-      ScreenshotFile(
-        name: url.lastPathComponent,
-        created: (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate
-          ?? .distantPast)
-    }
+  public func fileNames() -> [String] {
+    (try? FileManager.default.contentsOfDirectory(
+      atPath: userFileURL(in: "Pictures", named: "").path))
+      ?? []
   }
 
   /// Decodes the picture straight at the thumbnail's size, without decoding it at its full size first.

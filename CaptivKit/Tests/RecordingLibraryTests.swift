@@ -3,52 +3,92 @@ import Testing
 
 @testable import CaptivKit
 
-/// A folder made at the given time, with the given files.
+/// When the recording in the folder with the given name started, from the time the name holds.
+private func start(_ name: String) throws -> Date {
+  try #require(captureDate(fromTimestamp: name))
+}
+
+/// A folder with the given name holding the given files, along with info saying the recording started when the name
+/// holds, with the given movies.
 private func folder(
-  _ name: String, _ fileNames: Set<String>, info: Data? = nil
-) -> RecordingFolder {
-  RecordingFolder(
-    name: name, fileNames: fileNames, info: info, created: Date(timeIntervalSince1970: 100))
+  _ name: String, _ fileNames: Set<String>, console: Bool = false, player: Bool = false
+) throws -> RecordingFolder {
+  let info = RecordingInfo(
+    startedAt: try start(name),
+    console: console ? RecordingInfo.Console(start: 0) : nil,
+    player: player ? RecordingInfo.Player(start: 0) : nil)
+  return RecordingFolder(name: name, fileNames: fileNames, info: try info.jsonData())
 }
 
-@Test func recordingTakesItsStartFromItsFolderName() throws {
-  let recording = try #require(
-    Recording(folder: folder("2026-12-13-21-04-11-482", ["console.mov", "player.mov"])))
-  #expect(recording.id == "2026-12-13-21-04-11-482")
-  #expect(captureTimestamp(at: recording.info.startedAt) == "2026-12-13-21-04-11-482")
-  #expect(recording.movieNames == ["console.mov", "player.mov"])
-  #expect(recording.contentsName == "Console and player")
+/// A folder with the given name holding the movies its info names, with the given movies.
+private func folder(_ name: String, console: Bool = false, player: Bool = false) throws
+  -> RecordingFolder
+{
+  var fileNames: Set<String> = []
+  if console {
+    fileNames.insert("console.mov")
+  }
+  if player {
+    fileNames.insert("player.mov")
+  }
+  return try folder(name, fileNames, console: console, player: player)
 }
 
-@Test func recordingTakesItsStartFromItsInfoOverItsFolder() throws {
-  let startedAt = Date(timeIntervalSince1970: 1_798_268_733.5)
-  let info = try RecordingInfo(startedAt: startedAt, console: RecordingInfo.Console(start: 0))
-    .jsonData()
-  let recording = try #require(
-    Recording(folder: folder("2026-12-13-21-04-11-482", ["console.mov"], info: info)))
-  #expect(recording.info.startedAt == startedAt)
-  #expect(recording.movieNames == ["console.mov"])
-  #expect(recording.contentsName == "Console only")
+@Test func recordingTakesItsStartAndMoviesFromItsInfo() throws {
+  let both = try #require(
+    Recording(folder: try folder("2026-12-13-21-04-11-482", console: true, player: true)))
+  #expect(both.id == "2026-12-13-21-04-11-482")
+  #expect(both.info.startedAt == (try start("2026-12-13-21-04-11-482")))
+  #expect(both.movieNames == ["console.mov", "player.mov"])
+  #expect(both.contentsName == "Console and player")
+
+  let console = try #require(
+    Recording(folder: try folder("2026-12-12-20-30-05-019", console: true)))
+  #expect(console.movieNames == ["console.mov"])
+  #expect(console.contentsName == "Console only")
+
+  let player = try #require(
+    Recording(
+      folder: try folder("2026-12-11-08-00-00-000", ["player.mov", "notes.txt"], player: true)))
+  #expect(player.movieNames == ["player.mov"])
+  #expect(player.contentsName == "Player only")
 }
 
-@Test func recordingTakesItsStartFromWhenItsFolderWasMadeWhenNothingElseTells() throws {
-  let recording = try #require(Recording(folder: folder("renamed", ["player.mov", "notes.txt"])))
-  #expect(recording.info.startedAt == Date(timeIntervalSince1970: 100))
-  #expect(recording.movieNames == ["player.mov"])
-  #expect(recording.contentsName == "Player only")
+@Test func folderWithoutReadableInfoIsNotARecording() {
+  let fileNames: Set<String> = ["console.mov", "player.mov"]
+  #expect(
+    Recording(
+      folder: RecordingFolder(name: "2026-12-13-21-04-11-482", fileNames: fileNames, info: nil))
+      == nil)
+  #expect(
+    Recording(
+      folder: RecordingFolder(
+        name: "2026-12-13-21-04-11-482", fileNames: fileNames, info: Data("not json".utf8)))
+      == nil)
 }
 
-@Test func folderWithoutMoviesIsNotARecording() {
-  #expect(Recording(folder: folder("2026-12-13-21-04-11-482", ["recording.json"])) == nil)
+@Test func folderWhoseInfoNamesNoMovieIsNotARecording() throws {
+  #expect(Recording(folder: try folder("2026-12-13-21-04-11-482", ["console.mov"])) == nil)
 }
 
-@Test func libraryListsRecordingsNewestFirst() {
+@Test func folderMissingAMovieItsInfoNamesIsNotARecording() throws {
+  #expect(
+    Recording(
+      folder: try folder("2026-12-13-21-04-11-482", ["console.mov"], console: true, player: true))
+      == nil)
+  #expect(
+    Recording(
+      folder: try folder("2026-12-13-21-04-11-482", ["player.mov"], console: true, player: true))
+      == nil)
+}
+
+@Test func libraryListsRecordingsNewestFirst() throws {
   let library = RecordingLibrary(
     store: FakeRecordingStore([
-      folder("2026-12-12-20-30-05-019", ["console.mov"]),
-      folder("2026-12-13-21-04-11-482", ["player.mov"]),
-      folder("empty", []),
-      folder("2026-12-01-08-00-00-000", ["console.mov"]),
+      try folder("2026-12-12-20-30-05-019", console: true),
+      try folder("2026-12-13-21-04-11-482", player: true),
+      RecordingFolder(name: "empty", fileNames: [], info: nil),
+      try folder("2026-12-01-08-00-00-000", console: true),
     ]))
   library.refresh()
   #expect(
@@ -57,9 +97,9 @@ private func folder(
     ])
 }
 
-@Test func libraryActsOnTheSelectedRecordingOnly() {
+@Test func libraryActsOnTheSelectedRecordingOnly() throws {
   let store = FakeRecordingStore([
-    folder("2026-12-13-21-04-11-482", ["console.mov", "player.mov"])
+    try folder("2026-12-13-21-04-11-482", console: true, player: true)
   ])
   let library = RecordingLibrary(store: store)
   library.refresh()
@@ -80,10 +120,10 @@ private func folder(
   #expect(store.revealed == ["2026-12-13-21-04-11-482"])
 }
 
-@Test func libraryDeletesTheSelectedRecordingAfterAsking() {
+@Test func libraryDeletesTheSelectedRecordingAfterAsking() throws {
   let store = FakeRecordingStore([
-    folder("2026-12-13-21-04-11-482", ["console.mov"]),
-    folder("2026-12-12-20-30-05-019", ["console.mov"]),
+    try folder("2026-12-13-21-04-11-482", console: true),
+    try folder("2026-12-12-20-30-05-019", console: true),
   ])
   let library = RecordingLibrary(store: store)
   library.refresh()
@@ -96,12 +136,12 @@ private func folder(
   #expect(library.selectedID == nil)
 }
 
-@Test func libraryKeepsTheSelectionWhileItsRecordingIsListed() {
-  let store = FakeRecordingStore([folder("2026-12-13-21-04-11-482", ["console.mov"])])
+@Test func libraryKeepsTheSelectionWhileItsRecordingIsListed() throws {
+  let store = FakeRecordingStore([try folder("2026-12-13-21-04-11-482", console: true)])
   let library = RecordingLibrary(store: store)
   library.refresh()
   library.selectedID = "2026-12-13-21-04-11-482"
-  store.list.append(folder("2026-12-14-09-00-00-000", ["console.mov"]))
+  store.list.append(try folder("2026-12-14-09-00-00-000", console: true))
   library.refresh()
   #expect(library.selectedID == "2026-12-13-21-04-11-482")
   #expect(library.recordings.count == 2)
