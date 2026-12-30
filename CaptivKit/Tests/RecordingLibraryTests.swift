@@ -125,7 +125,8 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
   #expect(playback.stops == 1)
 }
 
-@Test func previewTakesAFrameFromTheConsoleASecondInAndLastsAsLongAsTheMovies() async throws {
+@Test func previewTakesAFrameFromTheConsoleASecondInAndLastsAndTakesAsMuchAsTheMovies() async throws
+{
   let name = "2026-12-13-21-04-11-482"
   let info = RecordingInfo(
     startedAt: try start(name), console: RecordingInfo.Console(start: 0.5),
@@ -135,11 +136,13 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
       name: name, fileNames: ["console.mov", "player.mov"], info: try info.jsonData())
   ])
   store.durations = ["Captiv/\(name)/console.mov": 60, "Captiv/\(name)/player.mov": 59]
+  store.sizes = ["Captiv/\(name)/console.mov": 2_000, "Captiv/\(name)/player.mov": 500]
   let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
   let preview = try #require(await library.preview(of: name))
   #expect(preview.length == 60.5)
   #expect(preview.frame != nil)
+  #expect(preview.size == 2_500)
   #expect(store.frameLoads.map(\.path) == ["Captiv/\(name)/console.mov"])
   #expect(store.frameLoads.map(\.time) == [RecordingLibrary.frameTime])
   #expect(store.frameLoads.map(\.maxPixelSize) == [RecordingLibrary.thumbnailPixelSize])
@@ -153,16 +156,18 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
   let store = FakeRecordingStore([try folder(name, player: true)])
   store.durations = ["Captiv/\(name)/player.mov": 1.5]
   store.soundOnly = ["Captiv/\(name)/player.mov"]
+  store.sizes = ["Captiv/\(name)/player.mov": 300]
   let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
   let preview = try #require(await library.preview(of: name))
   #expect(preview.length == 1.5)
   #expect(preview.frame == nil)
+  #expect(preview.size == 300)
   #expect(store.frameLoads.map(\.path) == ["Captiv/\(name)/player.mov"])
   #expect(store.frameLoads.map(\.time) == [0.75])
 }
 
-@Test func previewHasNeitherLengthNorFrameWhenNoMovieCanBeRead() async throws {
+@Test func previewHasNeitherLengthNorFrameNorSizeWhenNoMovieCanBeRead() async throws {
   let name = "2026-12-13-21-04-11-482"
   let store = FakeRecordingStore([try folder(name, console: true, player: true)])
   let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
@@ -170,6 +175,7 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
   let preview = try #require(await library.preview(of: name))
   #expect(preview.length == nil)
   #expect(preview.frame == nil)
+  #expect(preview.size == nil)
   #expect(store.frameLoads.isEmpty)
   #expect(await library.preview(of: "missing") == nil)
 }

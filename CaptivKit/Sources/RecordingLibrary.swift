@@ -10,6 +10,9 @@ public struct RecordingPreview {
   /// A frame from its console's movie, or from its player's when it has no console, or nil when that movie has no
   /// picture or can't be read.
   public let frame: CGImage?
+
+  /// How many bytes its movies take, adding up those whose size can be read, or nil when none can.
+  public let size: Int64?
 }
 
 /// Lists the recordings, newest first, as a gallery: thumbnails to pick one from to play in Captiv, or to delete
@@ -110,7 +113,11 @@ public final class RecordingLibrary {
         player: playerDuration.map { LoadedMovie(duration: $0, aspectRatio: nil) })
       length = RecordingTimeline(info: recording.info, movies: movies).length
     }
-    let preview = RecordingPreview(length: length, frame: frame)
+    let sizes = [
+      await size(ofMovieAt: recording.consolePath), await size(ofMovieAt: recording.playerPath),
+    ].compactMap(\.self)
+    let preview = RecordingPreview(
+      length: length, frame: frame, size: sizes.isEmpty ? nil : sizes.reduce(0, +))
     previews[id] = preview
     return preview
   }
@@ -122,6 +129,11 @@ public final class RecordingLibrary {
   private func duration(ofMovieAt path: String?) async -> TimeInterval? {
     guard let path else { return nil }
     return await store.duration(ofMovieAt: path)
+  }
+
+  private func size(ofMovieAt path: String?) async -> Int64? {
+    guard let path else { return nil }
+    return await store.size(ofFileAt: path)
   }
 
   private func frame(ofMovieAt path: String, lasting duration: TimeInterval) async -> CGImage? {
