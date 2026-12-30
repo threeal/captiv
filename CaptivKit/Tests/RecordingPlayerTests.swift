@@ -47,6 +47,55 @@ private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil, hasSou
   #expect(timeline.movieTimes(at: 0.5) == MovieTimes(console: -0.25, player: 0.5))
 }
 
+@Test func timelineShiftsThePlayersMovie() {
+  let timeline = RecordingTimeline(
+    info: info(console: 0, player: 0.5),
+    movies: LoadedMovies(console: consoleMovie, player: playerMovie), playerShift: -1)
+  #expect(timeline.consoleOffset == 0.5)
+  #expect(timeline.playerOffset == 0)
+  #expect(timeline.length == 60.5)
+}
+
+@Test func playerShiftsThePlayersMovieAndKeepsItForTheRecording() async throws {
+  let clock = FakeClock()
+  let playback = FakeRecordingPlayback(LoadedMovies(console: consoleMovie, player: playerMovie))
+  let recording = try recording(info(console: 0, player: 0))
+  let preferences = InMemoryPlaybackPreferences()
+  preferences.setPlayerShift(0.02, of: recording.id)
+  let recordingPlayer = RecordingPlayer(
+    recording: recording, playback: playback, preferences: preferences, now: clock.now)
+  recordingPlayer.shiftPlayerEarlier()
+  #expect(recordingPlayer.playerShift == 0.02)
+  #expect(!recordingPlayer.canShiftPlayer)
+
+  await recordingPlayer.load()
+  #expect(recordingPlayer.canShiftPlayer)
+  #expect(recordingPlayer.timeline?.playerOffset == 0.02)
+  recordingPlayer.seek(to: 10)
+  for _ in 0..<5 {
+    recordingPlayer.shiftPlayerEarlier()
+  }
+  #expect(recordingPlayer.playerShift == -0.03)
+  #expect(preferences.playerShift(of: recording.id) == -0.03)
+  #expect(recordingPlayer.timeline?.consoleOffset == 0.03)
+  #expect(recordingPlayer.currentTime == 10)
+  #expect(abs((playback.paused.last?.console ?? 0) - 9.97) < 1e-9)
+  #expect(playback.paused.last?.player == 10)
+
+  recordingPlayer.shiftPlayerLater()
+  #expect(recordingPlayer.playerShift == -0.02)
+  let reopened = RecordingPlayer(recording: recording, playback: playback, preferences: preferences)
+  #expect(reopened.playerShift == -0.02)
+}
+
+@Test func playerCanShiftOnlyWithBothMovies() async throws {
+  let recordingPlayer = RecordingPlayer(
+    recording: try recording(info(console: 0)),
+    playback: FakeRecordingPlayback(LoadedMovies(console: consoleMovie)))
+  await recordingPlayer.load()
+  #expect(!recordingPlayer.canShiftPlayer)
+}
+
 @Test func timelineLeavesOutMoviesNotLoaded() {
   let timeline = RecordingTimeline(
     info: info(console: 0.25, player: -0.5), movies: LoadedMovies(console: consoleMovie))

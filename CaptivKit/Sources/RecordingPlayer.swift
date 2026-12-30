@@ -5,7 +5,9 @@ import Observation
 /// the camera on it, placed and mirrored as the recording's info says, both kept in step on one timeline. Without the
 /// console's picture, the camera sits on an empty screen of the console's usual shape, like a stream without a picture.
 ///
-/// The camera starts where the info places it and can be moved from there, without changing the info. It starts paused
+/// The player's movie, camera and microphone together, can play earlier or later than recorded, such as to line up the
+/// console's sound the microphone picked up with the console's own, kept as a preference for the recording apart from
+/// its info. The camera starts where the info places it and can be moved from there, without changing the info. It starts paused
 /// at the beginning once its movies load. Playing stops at the end, and playing again from there starts over. It tracks
 /// the recent levels of each movie's sound while playing, falling silent while paused.
 @Observable
@@ -15,6 +17,9 @@ public final class RecordingPlayer {
 
   /// How many seconds a skip moves back or forward.
   public static let skipInterval: TimeInterval = 5
+
+  /// How many seconds each step shifting the player's movie moves it.
+  public static let playerShiftStep: TimeInterval = 0.01
 
   /// How far ahead, in seconds, playing is scheduled to start, giving both movies time to reach where they start from,
   /// so they start together.
@@ -29,6 +34,9 @@ public final class RecordingPlayer {
   public private(set) var timeline: RecordingTimeline?
 
   public private(set) var isPlaying = false
+
+  /// How many seconds later than recorded the player's movie plays, negative for earlier.
+  public private(set) var playerShift: TimeInterval
 
   /// The recent levels of the console's sound, oldest first, each from 0 for silence to 1 for full scale.
   public private(set) var consoleLevels = AudioLevels.silent
@@ -46,15 +54,21 @@ public final class RecordingPlayer {
   private var anchorDate = Date.distantPast
 
   private let playback: any RecordingPlayback
+  private let preferences: any PlaybackPreferences
   private let now: () -> Date
 
-  /// A player of the given recording through the given playback, telling the time by the given clock.
+  /// A player of the given recording through the given playback, shifting its player's movie as the given preferences
+  /// keep, telling the time by the given clock.
   public init(
-    recording: Recording, playback: any RecordingPlayback, now: @escaping () -> Date = Date.init
+    recording: Recording, playback: any RecordingPlayback,
+    preferences: any PlaybackPreferences = InMemoryPlaybackPreferences(),
+    now: @escaping () -> Date = Date.init
   ) {
     self.recording = recording
     self.playback = playback
+    self.preferences = preferences
     self.now = now
+    playerShift = preferences.playerShift(of: recording.id)
   }
 
   public var consolePreview: any VideoPreview {
@@ -97,6 +111,11 @@ public final class RecordingPlayer {
     movies?.player?.hasSound == true
   }
 
+  /// Whether the player's movie can play earlier or later, both movies being loaded.
+  public var canShiftPlayer: Bool {
+    movies?.console != nil && movies?.player != nil
+  }
+
   /// How long the recording plays, in seconds, which is 0 until it loads.
   public var length: TimeInterval {
     timeline?.length ?? 0
@@ -112,7 +131,7 @@ public final class RecordingPlayer {
   public func load() async {
     let movies = await playback.load(console: recording.consolePath, player: recording.playerPath)
     self.movies = movies
-    timeline = RecordingTimeline(info: recording.info, movies: movies)
+    timeline = RecordingTimeline(info: recording.info, movies: movies, playerShift: playerShift)
     playback.mirrorPlayer(recording.info.player?.camera?.mirrored ?? false)
     pause(at: 0)
   }
@@ -139,6 +158,16 @@ public final class RecordingPlayer {
     } else {
       pause(at: time)
     }
+  }
+
+  /// Plays the player's movie a ``playerShiftStep`` earlier, staying where playing is.
+  public func shiftPlayerEarlier() {
+    shiftPlayer(by: -Self.playerShiftStep)
+  }
+
+  /// Plays the player's movie a ``playerShiftStep`` later, staying where playing is.
+  public func shiftPlayerLater() {
+    shiftPlayer(by: Self.playerShiftStep)
   }
 
   /// Moves back by ``skipInterval``.
@@ -175,6 +204,17 @@ public final class RecordingPlayer {
   public func stop() {
     isPlaying = false
     playback.stop()
+  }
+
+  /// Plays the player's movie the given number of seconds later, or earlier when negative, keeping the shift for the
+  /// recording, and staying where playing is.
+  private func shiftPlayer(by step: TimeInterval) {
+    guard let movies else { return }
+    let time = currentTime
+    playerShift = ((playerShift + step) * 1_000).rounded() / 1_000
+    preferences.setPlayerShift(playerShift, of: recording.id)
+    timeline = RecordingTimeline(info: recording.info, movies: movies, playerShift: playerShift)
+    seek(to: time)
   }
 
   private func play(from time: TimeInterval) {
