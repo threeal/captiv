@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The page showing the recordings as a grid of thumbnails, newest first, each with when it started and how long it
-/// runs. Clicking one plays it in Captiv, and its context menu deletes it after asking.
+/// The page showing the recordings as a grid of thumbnails under a heading for each day, newest first, each with when
+/// it started and how long it runs. Clicking one plays it in Captiv, and its context menu deletes it after asking.
 ///
 /// The recordings are listed again each time the page shows, picking up any made since, and each thumbnail loads only
 /// once it scrolls into view.
@@ -15,7 +15,7 @@ struct RecordingsView: View {
           "No Recordings", systemImage: "film.stack",
           description: Text("Recordings made while monitoring show up here."))
       } else {
-        GalleryGrid(items: library.recordings, open: library.play) { recording in
+        GalleryGrid(days: library.days(), open: library.play) { recording in
           RecordingThumbnail(library: library, recording: recording)
         } menu: { recording in
           Button("Delete", systemImage: "trash", role: .destructive) {

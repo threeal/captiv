@@ -57,6 +57,11 @@ public final class RecordingLibrary {
     self.now = now
   }
 
+  /// The recordings grouped by the day each started, newest first, as the given calendar tells it.
+  public func days(calendar: Calendar = .autoupdatingCurrent) -> [GalleryDay<Recording>] {
+    GalleryDay.days(of: recordings, madeAt: \.info.startedAt, now: now(), calendar: calendar)
+  }
+
   /// Lists the recordings again.
   public func refresh() {
     recordings = store.folders().compactMap(Recording.init(folder:)).sorted {

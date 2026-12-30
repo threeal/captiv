@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Observation
 
 /// Lists the screenshots, newest first, as a gallery: small thumbnails to pick from, and one viewed at its full size,
@@ -25,9 +26,17 @@ public final class ScreenshotLibrary {
   @ObservationIgnored private var thumbnails: [Screenshot.ID: CGImage] = [:]
 
   private let store: any ScreenshotStore
+  private let now: () -> Date
 
-  public init(store: any ScreenshotStore) {
+  /// A library of the screenshots in the given store, telling the time by the given clock.
+  public init(store: any ScreenshotStore, now: @escaping () -> Date = Date.init) {
     self.store = store
+    self.now = now
+  }
+
+  /// The screenshots grouped by the day each was taken, newest first, as the given calendar tells it.
+  public func days(calendar: Calendar = .autoupdatingCurrent) -> [GalleryDay<Screenshot>] {
+    GalleryDay.days(of: screenshots, madeAt: \.takenAt, now: now(), calendar: calendar)
   }
 
   /// The screenshot viewed at its full size, if it's still listed.

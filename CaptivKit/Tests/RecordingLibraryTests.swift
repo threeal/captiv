@@ -76,6 +76,26 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
       == nil)
 }
 
+@Test func libraryGroupsRecordingsByTheDayTheyStarted() throws {
+  let newest = "2026-12-13-21-04-11-482"
+  let store = FakeRecordingStore([
+    try folder("2026-12-13-08-00-00-000", console: true),
+    try folder(newest, console: true),
+    try folder("2026-12-10-20-30-05-019", player: true),
+  ])
+  let now = try start(newest)
+  let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback(), now: { now })
+  library.refresh()
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.locale = Locale(identifier: "en_US")
+  let days = library.days(calendar: calendar)
+  #expect(days.map(\.title) == ["Today", "December 10, 2026"])
+  #expect(
+    days.map { $0.items.map(\.id) } == [
+      [newest, "2026-12-13-08-00-00-000"], ["2026-12-10-20-30-05-019"],
+    ])
+}
+
 @Test func libraryListsRecordingsNewestFirst() throws {
   let library = RecordingLibrary(
     store: FakeRecordingStore([
