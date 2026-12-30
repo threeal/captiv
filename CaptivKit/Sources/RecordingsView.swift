@@ -43,7 +43,7 @@ private struct RecordingThumbnail: View {
   @State private var preview: RecordingPreview?
 
   var body: some View {
-    GalleryTile(image: preview?.frame, time: recording.info.startedAt) {
+    GalleryTile(image: preview?.frame, time: recording.info.startedAt, size: preview?.size) {
       if let preview, let length = preview.length {
         if preview.frame == nil {
           Image(systemName: "waveform")

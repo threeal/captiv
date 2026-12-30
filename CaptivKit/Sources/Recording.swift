@@ -80,13 +80,16 @@ public protocol RecordingStore {
   /// How long the movie at the given path among the recordings plays, in seconds, or nil when it can't be read.
   func duration(ofMovieAt path: String) async -> TimeInterval?
 
+  /// How many bytes the file at the given path among the recordings takes, or nil when its size can't be read.
+  func size(ofFileAt path: String) async -> Int64?
+
   /// The frame of the movie at the given path among the recordings at the given number of seconds into it, shrunk to
   /// fit the given number of pixels on its longer side, or nil when the movie has no picture or can't be read.
   func frame(ofMovieAt path: String, at time: TimeInterval, maxPixelSize: Int) async -> CGImage?
 }
 
-/// A few recordings that exist only in memory, each movie a plain picture lasting a minute and a half, deleted from
-/// there.
+/// A few recordings that exist only in memory, each movie a plain picture lasting a minute and a half and taking
+/// 300 MB, deleted from there.
 public final class SampleRecordings: RecordingStore {
   private var list = [
     SampleRecordings.sample(
@@ -127,6 +130,10 @@ public final class SampleRecordings: RecordingStore {
 
   public func duration(ofMovieAt path: String) async -> TimeInterval? {
     90
+  }
+
+  public func size(ofFileAt path: String) async -> Int64? {
+    300_000_000
   }
 
   public func frame(ofMovieAt path: String, at time: TimeInterval, maxPixelSize: Int) async

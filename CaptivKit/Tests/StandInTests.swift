@@ -64,6 +64,7 @@ import Testing
   #expect(names.count == 2)
   #expect(recordings.folders().compactMap(Recording.init(folder:)).count == 2)
   #expect(await recordings.duration(ofMovieAt: "console.mov") == 90)
+  #expect(await recordings.size(ofFileAt: "console.mov") == 300_000_000)
   #expect(await recordings.frame(ofMovieAt: "console.mov", at: 1, maxPixelSize: 480) != nil)
   recordings.delete(folder: names[0])
   #expect(recordings.folders().map(\.name) == [names[1]])

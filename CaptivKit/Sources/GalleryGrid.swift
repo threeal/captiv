@@ -26,10 +26,12 @@ struct GalleryGrid<Item: Identifiable, Tile: View, Menu: View>: View where Item.
   }
 }
 
-/// A thumbnail in its own box, with what's given drawn over it and the given time under it.
+/// A thumbnail in its own box, with what's given drawn over it and the given time under it, followed by the given
+/// size when there is one.
 struct GalleryTile<Overlay: View>: View {
   let image: CGImage?
   let time: Date
+  var size: Int64?
   @ViewBuilder let overlay: () -> Overlay
 
   var body: some View {
@@ -45,11 +47,17 @@ struct GalleryTile<Overlay: View>: View {
         }
         .overlay(content: overlay)
         .clipShape(.rect(cornerRadius: 6))
-      Text(time, format: .dateTime.month().day().hour().minute().second())
+      Text(caption)
         .font(.caption)
         .foregroundStyle(.secondary)
     }
     .contentShape(.rect)
+  }
+
+  private var caption: String {
+    let time = time.formatted(.dateTime.month().day().hour().minute().second())
+    guard let size else { return time }
+    return "\(time) · \(size.formatted(.byteCount(style: .file)))"
   }
 }
 
