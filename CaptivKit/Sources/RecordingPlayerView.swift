@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A recording playing filling the window, on a ``FullWindowPage`` going back to the recordings: the console's movie as
-/// the picture and the player's movie as the camera on it, or filling the window without the console's.
+/// the picture and the player's movie as the camera on it, or on an empty screen without the console's.
 ///
 /// The levels of the console's sound and the player's microphone show at the top for each movie with sound, whether or
 /// not the controls do, as they do on the monitor while recording. The controls hold a button playing or pausing, the
@@ -68,25 +68,20 @@ struct RecordingPlayerView: View {
     }
   }
 
-  /// The console's picture with the camera on it, or the camera alone filling the window.
+  /// The console's picture, or an empty screen without it, with the camera on it.
   private var pictures: some View {
     GeometryReader { proxy in
-      if let consoleAspectRatio = player.consoleAspectRatio {
+      if player.consoleAspectRatio != nil {
         VideoPreviewView(preview: player.consolePreview)
-        if let cameraAspectRatio = player.cameraAspectRatio, let placement = player.cameraPlacement
-        {
-          let picture = CameraPlacement.pictureFrame(
-            aspectRatio: consoleAspectRatio, in: proxy.size)
-          let frame = placement.frame(in: picture, aspectRatio: cameraAspectRatio)
-          VideoPreviewView(preview: player.playerPreview)
-            .clipShape(.rect(cornerRadius: 12))
-            .frame(width: frame.width, height: frame.height)
-            .position(x: frame.midX, y: frame.midY)
-        }
-      } else if let cameraAspectRatio = player.cameraAspectRatio {
+      }
+      if let cameraAspectRatio = player.cameraAspectRatio, let placement = player.cameraPlacement {
+        let picture = CameraPlacement.pictureFrame(
+          aspectRatio: player.screenAspectRatio, in: proxy.size)
+        let frame = placement.frame(in: picture, aspectRatio: cameraAspectRatio)
         VideoPreviewView(preview: player.playerPreview)
-          .aspectRatio(cameraAspectRatio, contentMode: .fit)
-          .frame(width: proxy.size.width, height: proxy.size.height)
+          .clipShape(.rect(cornerRadius: 12))
+          .frame(width: frame.width, height: frame.height)
+          .position(x: frame.midX, y: frame.midY)
       }
     }
     .ignoresSafeArea()

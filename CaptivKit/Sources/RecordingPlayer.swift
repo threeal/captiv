@@ -2,12 +2,16 @@ import Foundation
 import Observation
 
 /// Plays a recording back as it looked while monitoring: the console's movie as the picture and the player's movie as
-/// the camera on it, placed and mirrored as the recording's info says, both kept in step on one timeline.
+/// the camera on it, placed and mirrored as the recording's info says, both kept in step on one timeline. Without the
+/// console's picture, the camera sits on an empty screen of the console's usual shape, like a stream without a picture.
 ///
 /// It starts paused at the beginning once its movies load. Playing stops at the end, and playing again from there
 /// starts over. It tracks the recent levels of each movie's sound while playing, falling silent while paused.
 @Observable
 public final class RecordingPlayer {
+  /// The shape of the empty screen the camera sits on without the console's picture: the console's usual 16:9.
+  public static let emptyScreenAspectRatio = 16.0 / 9.0
+
   /// How many seconds a skip moves back or forward.
   public static let skipInterval: TimeInterval = 5
 
@@ -68,10 +72,14 @@ public final class RecordingPlayer {
     recording.info.player?.camera == nil ? nil : movies?.player?.aspectRatio
   }
 
-  /// Where the camera sits on the console's picture, or nil when it fills the window instead, without the console's
-  /// picture to sit on.
+  /// The shape of the screen the camera sits on: the console's picture, or an empty one without it.
+  public var screenAspectRatio: Double {
+    consoleAspectRatio ?? Self.emptyScreenAspectRatio
+  }
+
+  /// Where the camera sits on the screen, or nil when the recording has no camera.
   public var cameraPlacement: CameraPlacement? {
-    consoleAspectRatio == nil ? nil : recording.info.player?.camera?.placement
+    recording.info.player?.camera?.placement
   }
 
   /// Whether the console's movie is loaded and has sound.
