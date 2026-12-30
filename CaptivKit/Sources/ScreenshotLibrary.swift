@@ -16,6 +16,9 @@ public final class ScreenshotLibrary {
   /// The ID of the screenshot viewed at its full size, if any.
   public private(set) var viewedID: Screenshot.ID?
 
+  /// How far the gallery is scrolled, so it scrolls back there after viewing one.
+  public var scroll = GalleryScroll()
+
   /// Whether deleting a screenshot is being asked about.
   public var isConfirmingDeletion = false
 
