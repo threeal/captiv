@@ -7,9 +7,10 @@ import Observation
 ///
 /// The player's movie, camera and microphone together, can play earlier or later than recorded, such as to line up the
 /// console's sound the microphone picked up with the console's own, kept as a preference for the recording apart from
-/// its info. The camera starts where the info places it and can be moved from there, without changing the info. It starts paused
-/// at the beginning once its movies load. Playing stops at the end, and playing again from there starts over. It tracks
-/// the recent levels of each movie's sound while playing, falling silent while paused.
+/// its info. The camera starts where the info places it and can be moved from there, without changing the info. It
+/// starts paused at the beginning once its movies load. Playing stops at the end, and playing again from there starts
+/// over. Once it has read how loud each movie's sound is all through it, it shows the levels leading up to where
+/// playing is, alike whether playing, paused or moved to elsewhere.
 @Observable
 public final class RecordingPlayer {
   /// The shape of the empty screen the camera sits on without the console's picture: the console's usual 16:9.
@@ -38,11 +39,18 @@ public final class RecordingPlayer {
   /// How many seconds later than recorded the player's movie plays, negative for earlier.
   public private(set) var playerShift: TimeInterval
 
-  /// The recent levels of the console's sound, oldest first, each from 0 for silence to 1 for full scale.
+  /// The levels of the console's sound leading up to where playing is, oldest first, each from 0 for silence to 1 for
+  /// full scale, as of the last ``refreshConsoleLevels()``.
   public private(set) var consoleLevels = AudioLevels.silent
 
-  /// The recent levels of the player's sound, like ``consoleLevels``.
+  /// The levels of the player's sound, like ``consoleLevels``, as of the last ``refreshPlayerLevels()``.
   public private(set) var playerLevels = AudioLevels.silent
+
+  /// How loud the console's movie is all through it, once read.
+  private var consoleSound: MovieLevels?
+
+  /// How loud the player's movie is all through it, once read.
+  private var playerSound: MovieLevels?
 
   /// Where the camera was moved to, if it was.
   private var movedCameraPlacement: CameraPlacement?
@@ -127,13 +135,20 @@ public final class RecordingPlayer {
     return min(max(anchorTime + now().timeIntervalSince(anchorDate), anchorTime), length)
   }
 
-  /// Loads the movies, mirroring the camera as it was, and shows them at the start.
+  /// Loads the movies, mirroring the camera as it was, and shows them at the start, then reads how loud each movie with
+  /// sound is all through it.
   public func load() async {
     let movies = await playback.load(console: recording.consolePath, player: recording.playerPath)
     self.movies = movies
     timeline = RecordingTimeline(info: recording.info, movies: movies, playerShift: playerShift)
     playback.mirrorPlayer(recording.info.player?.camera?.mirrored ?? false)
     pause(at: 0)
+    if movies.console?.hasSound == true, let path = recording.consolePath {
+      consoleSound = await playback.levels(ofMovieAt: path)
+    }
+    if movies.player?.hasSound == true, let path = recording.playerPath {
+      playerSound = await playback.levels(ofMovieAt: path)
+    }
   }
 
   /// Moves the camera to the given placement, for as long as this plays the recording.
@@ -187,17 +202,16 @@ public final class RecordingPlayer {
     }
   }
 
-  /// Reads the console's level now while playing, or silence while paused, adding it to ``consoleLevels`` and dropping
-  /// the oldest.
-  public func sampleConsoleLevel() {
-    consoleLevels = AudioLevels.adding(
-      isPlaying ? playback.consoleLevel.level() : nil, to: consoleLevels)
+  /// Sets ``consoleLevels`` to the console's levels leading up to where playing is now.
+  public func refreshConsoleLevels() {
+    consoleLevels = AudioLevels.window(
+      of: consoleSound, endingAt: timeline?.movieTimes(at: currentTime).console)
   }
 
-  /// Reads the player's level now, like ``sampleConsoleLevel()``.
-  public func samplePlayerLevel() {
-    playerLevels = AudioLevels.adding(
-      isPlaying ? playback.playerLevel.level() : nil, to: playerLevels)
+  /// Sets ``playerLevels`` to the player's levels leading up to where playing is now.
+  public func refreshPlayerLevels() {
+    playerLevels = AudioLevels.window(
+      of: playerSound, endingAt: timeline?.movieTimes(at: currentTime).player)
   }
 
   /// Stops playing and lets go of the movies.

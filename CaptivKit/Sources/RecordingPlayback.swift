@@ -50,15 +50,13 @@ public protocol RecordingPlayback {
   /// Shows the player's movie.
   var playerPreview: any VideoPreview { get }
 
-  /// How loud the console's movie is where it plays, not counting how loud it's played out loud.
-  var consoleLevel: any AudioLevelSource { get }
-
-  /// How loud the player's movie is where it plays, like ``consoleLevel``.
-  var playerLevel: any AudioLevelSource { get }
-
   /// Loads the movies at the given paths among the recordings, in place of any loaded before, leaving out one whose
   /// path is nil.
   func load(console: String?, player: String?) async -> LoadedMovies
+
+  /// How loud the movie at the given path among the recordings is all through it, or nil when it has no sound or can't
+  /// be read.
+  func levels(ofMovieAt path: String) async -> MovieLevels?
 
   /// Mirrors the player's movie as it shows, or shows it as recorded.
   func mirrorPlayer(_ mirrored: Bool)
@@ -75,7 +73,7 @@ public protocol RecordingPlayback {
 }
 
 /// Plays nothing, reporting each movie asked for as a minute and a half long with sound, the console's in a wide picture
-/// and the player's in a 4:3 one, and their sound at the same steady levels as the stand-in inputs'.
+/// and the player's in a 4:3 one, and their sound rising and falling every second or so.
 public struct SilentRecordingPlayback: RecordingPlayback {
   public init() {}
 
@@ -87,18 +85,14 @@ public struct SilentRecordingPlayback: RecordingPlayback {
     BlankVideoPreview()
   }
 
-  public var consoleLevel: any AudioLevelSource {
-    FixedAudioLevel(decibels: -12)
-  }
-
-  public var playerLevel: any AudioLevelSource {
-    FixedAudioLevel(decibels: -24)
-  }
-
   public func load(console: String?, player: String?) async -> LoadedMovies {
     LoadedMovies(
       console: console.map { _ in LoadedMovie(duration: 90, aspectRatio: 16 / 9, hasSound: true) },
       player: player.map { _ in LoadedMovie(duration: 90, aspectRatio: 4 / 3, hasSound: true) })
+  }
+
+  public func levels(ofMovieAt path: String) async -> MovieLevels? {
+    MovieLevels(decibels: (0..<1_800).map { Float(-24 + 18 * sin(Double($0) / 4)) })
   }
 
   public func mirrorPlayer(_ mirrored: Bool) {}

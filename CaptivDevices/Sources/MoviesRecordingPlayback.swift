@@ -6,14 +6,12 @@ import CaptivKit
 /// on the host clock so they stay in step.
 ///
 /// The players play as soon as asked rather than waiting to buffer, since a delay in one would put it behind the other.
-/// Each movie's sound is measured as it plays, whatever the volume it's played at.
+/// How loud each movie is all through it is read from its sound away from the main thread.
 public final class MoviesRecordingPlayback: RecordingPlayback {
   private let consolePlayer = AVPlayer()
   private let playerPlayer = AVPlayer()
   private let consoleView: PlayerLayerView
   private let playerView: PlayerLayerView
-  private let consoleMeter = MovieLevelMeter()
-  private let playerMeter = MovieLevelMeter()
 
   public init() {
     consolePlayer.automaticallyWaitsToMinimizeStalling = false
@@ -30,18 +28,14 @@ public final class MoviesRecordingPlayback: RecordingPlayback {
     FixedViewPreview(view: playerView)
   }
 
-  public var consoleLevel: any AudioLevelSource {
-    consoleMeter
-  }
-
-  public var playerLevel: any AudioLevelSource {
-    playerMeter
-  }
-
   public func load(console: String?, player: String?) async -> LoadedMovies {
     LoadedMovies(
-      console: await load(console, into: consolePlayer, measuredBy: consoleMeter),
-      player: await load(player, into: playerPlayer, measuredBy: playerMeter))
+      console: await load(console, into: consolePlayer),
+      player: await load(player, into: playerPlayer))
+  }
+
+  public func levels(ofMovieAt path: String) async -> MovieLevels? {
+    await readLevels(ofMovieAt: userFileURL(in: "Movies", named: path))
   }
 
   public func mirrorPlayer(_ mirrored: Bool) {
@@ -67,13 +61,10 @@ public final class MoviesRecordingPlayback: RecordingPlayback {
     }
   }
 
-  /// Loads the movie at the given path among the recordings into the given player, its sound measured by the given
-  /// meter, or empties the player when there's no path or the movie can't be read.
-  private func load(_ path: String?, into player: AVPlayer, measuredBy meter: MovieLevelMeter)
-    async -> LoadedMovie?
-  {
+  /// Loads the movie at the given path among the recordings into the given player, or empties the player when there's
+  /// no path or the movie can't be read.
+  private func load(_ path: String?, into player: AVPlayer) async -> LoadedMovie? {
     player.replaceCurrentItem(with: nil)
-    meter.reset()
     guard let path else { return nil }
     let asset = AVURLAsset(url: userFileURL(in: "Movies", named: path))
     guard let duration = try? await asset.load(.duration) else { return nil }
@@ -84,14 +75,9 @@ public final class MoviesRecordingPlayback: RecordingPlayback {
       let frame = CGRect(origin: .zero, size: size).applying(transform)
       aspectRatio = frame.height > 0 ? abs(frame.width / frame.height) : nil
     }
-    let item = AVPlayerItem(asset: asset)
-    let soundTrack = try? await asset.loadTracks(withMediaType: .audio).first
-    if let soundTrack {
-      item.audioMix = meter.audioMix(measuring: soundTrack)
-    }
-    player.replaceCurrentItem(with: item)
-    return LoadedMovie(
-      duration: duration.seconds, aspectRatio: aspectRatio, hasSound: soundTrack != nil)
+    let hasSound = (try? await asset.loadTracks(withMediaType: .audio).isEmpty) == false
+    player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+    return LoadedMovie(duration: duration.seconds, aspectRatio: aspectRatio, hasSound: hasSound)
   }
 
   private func pause(_ player: AVPlayer, at time: TimeInterval?) {
