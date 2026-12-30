@@ -16,7 +16,9 @@ struct ScreenshotsView: View {
           "No Screenshots", systemImage: "photo.on.rectangle",
           description: Text("Screenshots saved while monitoring show up here."))
       } else {
-        GalleryGrid(days: library.days(), open: library.view) { screenshot in
+        GalleryGrid(
+          days: library.days(), scroll: Bindable(library).scroll, open: library.view
+        ) { screenshot in
           ScreenshotThumbnail(library: library, screenshot: screenshot)
         } menu: { screenshot in
           Button("Delete", systemImage: "trash", role: .destructive) {

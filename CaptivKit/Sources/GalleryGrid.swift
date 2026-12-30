@@ -2,11 +2,17 @@ import SwiftUI
 
 /// A grid of thumbnails under a heading for each day, each opening its item when clicked and offering the item's
 /// actions in its context menu.
+///
+/// It keeps how far it's scrolled in the given ``GalleryScroll``, and scrolls back there when it shows again, so coming
+/// back from viewing an item finds the grid where it was.
 struct GalleryGrid<Item: Identifiable, Tile: View, Menu: View>: View where Item.ID == String {
   let days: [GalleryDay<Item>]
+  @Binding var scroll: GalleryScroll
   let open: (Item.ID) -> Void
   @ViewBuilder let tile: (Item) -> Tile
   @ViewBuilder let menu: (Item) -> Menu
+
+  @State private var position = ScrollPosition()
 
   var body: some View {
     ScrollView {
@@ -33,6 +39,15 @@ struct GalleryGrid<Item: Identifiable, Tile: View, Menu: View>: View where Item.
       }
       .padding()
     }
+    .scrollPosition($position)
+    .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffsetFromTop) {
+      scroll.scrolled(to: $1)
+    }
+    .onAppear {
+      position.scrollTo(y: scroll.offset)
+      scroll.restore()
+    }
+    .onDisappear { scroll.leave() }
   }
 }
 
@@ -74,5 +89,13 @@ struct GalleryTile<Overlay: View>: View {
 extension GalleryTile where Overlay == EmptyView {
   init(image: CGImage?, time: Date) {
     self.init(image: image, time: time, overlay: EmptyView.init)
+  }
+}
+
+extension ScrollGeometry {
+  /// How far the content is scrolled from its top, which ``ScrollPosition`` scrolls to, unlike the content offset, which
+  /// starts below the window's toolbar.
+  fileprivate var contentOffsetFromTop: CGFloat {
+    contentOffset.y + contentInsets.top
   }
 }

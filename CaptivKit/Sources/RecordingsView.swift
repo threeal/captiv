@@ -15,7 +15,9 @@ struct RecordingsView: View {
           "No Recordings", systemImage: "film.stack",
           description: Text("Recordings made while monitoring show up here."))
       } else {
-        GalleryGrid(days: library.days(), open: library.play) { recording in
+        GalleryGrid(
+          days: library.days(), scroll: Bindable(library).scroll, open: library.play
+        ) { recording in
           RecordingThumbnail(library: library, recording: recording)
         } menu: { recording in
           Button("Delete", systemImage: "trash", role: .destructive) {

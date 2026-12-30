@@ -63,6 +63,9 @@ public final class RecordingLibrary {
   /// The recordings, newest first, as of the last ``refresh()``.
   public private(set) var recordings: [Recording] = []
 
+  /// How far the gallery is scrolled, so it scrolls back there after playing one.
+  public var scroll = GalleryScroll()
+
   /// Whether deleting a recording is being asked about.
   public var isConfirmingDeletion = false
 
