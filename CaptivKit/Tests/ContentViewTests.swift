@@ -109,16 +109,19 @@ import Testing
 }
 
 @MainActor @Test func recordingsWithoutPicturesOrReadableMoviesAreDrawn() async throws {
-  let sound = RecordingInfo(startedAt: Date(), player: RecordingInfo.Player(start: 0))
+  let sound = RecordingInfo(
+    startedAt: Date(), console: RecordingInfo.Console(start: 0),
+    player: RecordingInfo.Player(start: 0))
   let unreadable = RecordingInfo(
     startedAt: Date(timeIntervalSince1970: 0), console: RecordingInfo.Console(start: 0))
   let store = FakeRecordingStore([
-    RecordingFolder(name: "sound", fileNames: ["player.mov"], info: try sound.jsonData()),
+    RecordingFolder(
+      name: "sound", fileNames: ["console.mov", "player.mov"], info: try sound.jsonData()),
     RecordingFolder(
       name: "unreadable", fileNames: ["console.mov"], info: try unreadable.jsonData()),
   ])
-  store.durations = ["Captiv/sound/player.mov": 30]
-  store.soundOnly = ["Captiv/sound/player.mov"]
+  store.durations = ["Captiv/sound/console.mov": 30, "Captiv/sound/player.mov": 30]
+  store.soundOnly = ["Captiv/sound/console.mov", "Captiv/sound/player.mov"]
   let recordings = RecordingLibrary(store: store, playback: SilentRecordingPlayback())
   await show(makeStandInModel(), recordings: recordings, page: .recordings) { _ in
     await settle()

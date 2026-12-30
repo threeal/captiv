@@ -2,17 +2,50 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// What a recording's thumbnail shows, once loaded.
+/// What a recording's thumbnail shows of one of its movies, once read.
+public struct MoviePreview {
+  /// A frame from the movie, or nil when it has no picture.
+  public let frame: CGImage?
+
+  /// Whether the movie has sound.
+  public let hasSound: Bool
+
+  /// The shape of its picture, its width over its height, or nil when it has none.
+  var aspectRatio: Double? {
+    frame.map { Double($0.width) / Double($0.height) }
+  }
+}
+
+/// What a recording's thumbnail shows, once loaded: a still of the recording as it plays, with the player's camera in
+/// its box over the console's picture.
 public struct RecordingPreview {
+  /// The shape taken for the console's picture when it isn't there.
+  public static let emptyPictureAspectRatio = 16.0 / 9.0
+
   /// How long the recording plays, in seconds, or nil when none of its movies can be read.
   public let length: TimeInterval?
 
-  /// A frame from its console's movie, or from its player's when it has no console, or nil when that movie has no
-  /// picture or can't be read.
-  public let frame: CGImage?
+  /// What it shows of its console's movie, or nil when it has none or it can't be read.
+  public let console: MoviePreview?
+
+  /// What it shows of its player's movie, or nil when it has none or it can't be read.
+  public let player: MoviePreview?
+
+  /// How the camera showed as the recording started, or at the standard spot unmirrored when its info doesn't say.
+  public let camera: RecordingInfo.Camera
 
   /// How many bytes its movies take, adding up those whose size can be read, or nil when none can.
   public let size: Int64?
+
+  /// Where the box of the given frame of the player's camera goes on a thumbnail of the given size, placed on the
+  /// console's picture as the camera was and keeping the frame's shape, taking the console's picture to be 16:9 when it
+  /// isn't there.
+  public func cameraFrame(of frame: CGImage, in size: CGSize) -> CGRect {
+    let picture = CameraPlacement.pictureFrame(
+      aspectRatio: console?.aspectRatio ?? Self.emptyPictureAspectRatio, in: size)
+    return camera.placement.frame(
+      in: picture, aspectRatio: Double(frame.width) / Double(frame.height))
+  }
 }
 
 /// Lists the recordings, newest first, as a gallery: thumbnails to pick one from to play in Captiv, or to delete
@@ -98,28 +131,27 @@ public final class RecordingLibrary {
       return preview
     }
     guard let recording = recording(id) else { return nil }
-    let consoleDuration = await duration(ofMovieAt: recording.consolePath)
-    let playerDuration = await duration(ofMovieAt: recording.playerPath)
-    var frame: CGImage?
-    if let path = recording.consolePath, let duration = consoleDuration {
-      frame = await self.frame(ofMovieAt: path, lasting: duration)
-    } else if let path = recording.playerPath, let duration = playerDuration {
-      frame = await self.frame(ofMovieAt: path, lasting: duration)
-    }
+    let console = await movie(at: recording.consolePath)
+    let player = await movie(at: recording.playerPath)
     var length: TimeInterval?
-    if consoleDuration != nil || playerDuration != nil {
+    if console != nil || player != nil {
       let movies = LoadedMovies(
-        console: consoleDuration.map {
-          LoadedMovie(duration: $0, aspectRatio: nil, hasSound: false)
+        console: console.map {
+          LoadedMovie(duration: $0.duration, aspectRatio: nil, hasSound: $0.preview.hasSound)
         },
-        player: playerDuration.map { LoadedMovie(duration: $0, aspectRatio: nil, hasSound: false) })
+        player: player.map {
+          LoadedMovie(duration: $0.duration, aspectRatio: nil, hasSound: $0.preview.hasSound)
+        })
       length = RecordingTimeline(info: recording.info, movies: movies).length
     }
     let sizes = [
       await size(ofMovieAt: recording.consolePath), await size(ofMovieAt: recording.playerPath),
     ].compactMap(\.self)
     let preview = RecordingPreview(
-      length: length, frame: frame, size: sizes.isEmpty ? nil : sizes.reduce(0, +))
+      length: length, console: console?.preview, player: player?.preview,
+      camera: recording.info.player?.camera
+        ?? RecordingInfo.Camera(placement: .standard, mirrored: false),
+      size: sizes.isEmpty ? nil : sizes.reduce(0, +))
     previews[id] = preview
     return preview
   }
@@ -128,18 +160,18 @@ public final class RecordingLibrary {
     recordings.first { $0.id == id }
   }
 
-  private func duration(ofMovieAt path: String?) async -> TimeInterval? {
-    guard let path else { return nil }
-    return await store.duration(ofMovieAt: path)
-  }
-
   private func size(ofMovieAt path: String?) async -> Int64? {
     guard let path else { return nil }
     return await store.size(ofFileAt: path)
   }
 
-  private func frame(ofMovieAt path: String, lasting duration: TimeInterval) async -> CGImage? {
-    await store.frame(
+  /// How long the movie at the given path plays and what its thumbnail shows of it, or nil when there's no movie or it
+  /// can't be read.
+  private func movie(at path: String?) async -> (duration: TimeInterval, preview: MoviePreview)? {
+    guard let path, let duration = await store.duration(ofMovieAt: path) else { return nil }
+    let frame = await store.frame(
       ofMovieAt: path, at: min(Self.frameTime, duration / 2), maxPixelSize: Self.thumbnailPixelSize)
+    let hasSound = await store.hasSound(movieAt: path)
+    return (duration, MoviePreview(frame: frame, hasSound: hasSound))
   }
 }
