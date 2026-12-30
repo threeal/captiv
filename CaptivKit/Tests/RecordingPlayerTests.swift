@@ -33,9 +33,9 @@ private func recording(_ info: RecordingInfo) throws -> Recording {
         name: "2026-12-13-21-04-11-482", fileNames: fileNames, info: info.jsonData())))
 }
 
-private let consoleMovie = LoadedMovie(duration: 60, aspectRatio: 16 / 9)
-private let playerMovie = LoadedMovie(duration: 59, aspectRatio: 4 / 3)
-private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil)
+private let consoleMovie = LoadedMovie(duration: 60, aspectRatio: 16 / 9, hasSound: true)
+private let playerMovie = LoadedMovie(duration: 59, aspectRatio: 4 / 3, hasSound: false)
+private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil, hasSound: true)
 
 @Test func timelineStartsAsTheFirstMovieStartsAndEndsAsTheLastEnds() {
   let timeline = RecordingTimeline(
@@ -195,4 +195,38 @@ private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil)
   recordingPlayer.stop()
   #expect(!recordingPlayer.isPlaying)
   #expect(playback.stops == 1)
+}
+
+@Test func playerTellsWhichMoviesHaveSound() async throws {
+  let recordingPlayer = RecordingPlayer(
+    recording: try recording(info(console: 0, player: 0)),
+    playback: FakeRecordingPlayback(LoadedMovies(console: consoleMovie, player: playerMovie)))
+  #expect(!recordingPlayer.hasConsoleSound)
+  #expect(!recordingPlayer.hasPlayerSound)
+  await recordingPlayer.load()
+  #expect(recordingPlayer.hasConsoleSound)
+  #expect(!recordingPlayer.hasPlayerSound)
+}
+
+@Test func levelsFollowTheMoviesWhilePlayingAndFallSilentWhilePaused() async throws {
+  let playback = FakeRecordingPlayback(
+    LoadedMovies(console: consoleMovie, player: microphoneMovie))
+  playback.consoleDecibels = 0
+  playback.playerDecibels = -25
+  let recordingPlayer = RecordingPlayer(
+    recording: try recording(info(console: 0, player: 0, camera: nil)), playback: playback,
+    now: FakeClock().now)
+  await recordingPlayer.load()
+  #expect(recordingPlayer.consoleLevels == AudioLevels.silent)
+  recordingPlayer.sampleConsoleLevel()
+  recordingPlayer.samplePlayerLevel()
+  #expect(recordingPlayer.consoleLevels.last == 0)
+  #expect(recordingPlayer.playerLevels.last == 0)
+
+  recordingPlayer.togglePlaying()
+  recordingPlayer.sampleConsoleLevel()
+  recordingPlayer.samplePlayerLevel()
+  #expect(recordingPlayer.consoleLevels.last == 1)
+  #expect(recordingPlayer.playerLevels.last == 0.5)
+  #expect(recordingPlayer.consoleLevels.count == AudioLevels.count)
 }

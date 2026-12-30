@@ -83,10 +83,10 @@ import Testing
   let playback = SilentRecordingPlayback()
   #expect(
     await playback.load(console: "console.mov", player: nil)
-      == LoadedMovies(console: LoadedMovie(duration: 90, aspectRatio: 16 / 9)))
+      == LoadedMovies(console: LoadedMovie(duration: 90, aspectRatio: 16 / 9, hasSound: true)))
   #expect(
     await playback.load(console: nil, player: "player.mov")
-      == LoadedMovies(player: LoadedMovie(duration: 90, aspectRatio: 4 / 3)))
+      == LoadedMovies(player: LoadedMovie(duration: 90, aspectRatio: 4 / 3, hasSound: true)))
   #expect(playback.consolePreview is BlankVideoPreview)
   #expect(playback.playerPreview is BlankVideoPreview)
   playback.mirrorPlayer(true)

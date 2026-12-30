@@ -106,8 +106,10 @@ public final class RecordingLibrary {
     var length: TimeInterval?
     if consoleDuration != nil || playerDuration != nil {
       let movies = LoadedMovies(
-        console: consoleDuration.map { LoadedMovie(duration: $0, aspectRatio: nil) },
-        player: playerDuration.map { LoadedMovie(duration: $0, aspectRatio: nil) })
+        console: consoleDuration.map {
+          LoadedMovie(duration: $0, aspectRatio: nil, hasSound: false)
+        },
+        player: playerDuration.map { LoadedMovie(duration: $0, aspectRatio: nil, hasSound: false) })
       length = RecordingTimeline(info: recording.info, movies: movies).length
     }
     let preview = RecordingPreview(length: length, frame: frame)

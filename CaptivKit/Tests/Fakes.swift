@@ -339,6 +339,9 @@ final class FakeScreenshotStore: ScreenshotStore {
 /// Loads the given movies, whichever paths it's given, recording what it was asked to do.
 final class FakeRecordingPlayback: RecordingPlayback {
   var movies: LoadedMovies
+  /// How loud each movie's sound is, in dB, or nil for none.
+  var consoleDecibels: Float?
+  var playerDecibels: Float?
   private(set) var loaded: [(console: String?, player: String?)] = []
   private(set) var mirrored: [Bool] = []
   private(set) var paused: [MovieTimes] = []
@@ -355,6 +358,14 @@ final class FakeRecordingPlayback: RecordingPlayback {
 
   var playerPreview: any VideoPreview {
     BlankVideoPreview()
+  }
+
+  var consoleLevel: any AudioLevelSource {
+    FixedAudioLevel(decibels: consoleDecibels)
+  }
+
+  var playerLevel: any AudioLevelSource {
+    FixedAudioLevel(decibels: playerDecibels)
   }
 
   func load(console: String?, player: String?) async -> LoadedMovies {
