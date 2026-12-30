@@ -270,6 +270,8 @@ final class FakeRecordingStore: RecordingStore {
   var soundOnly: Set<String> = []
   /// How many bytes each file takes, by its path, leaving one whose size can't be read out.
   var sizes: [String: Int64] = [:]
+  /// The paths of the movies without sound.
+  var silent: Set<String> = []
   private(set) var deleted: [String] = []
   private(set) var frameLoads: [(path: String, time: TimeInterval, maxPixelSize: Int)] = []
 
@@ -292,6 +294,10 @@ final class FakeRecordingStore: RecordingStore {
 
   func size(ofFileAt path: String) async -> Int64? {
     sizes[path]
+  }
+
+  func hasSound(movieAt path: String) async -> Bool {
+    durations[path] != nil && !silent.contains(path)
   }
 
   /// A 1-pixel picture, unless the movie can't be read or has no picture.

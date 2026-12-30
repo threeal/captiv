@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -125,33 +126,43 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
   #expect(playback.stops == 1)
 }
 
-@Test func previewTakesAFrameFromTheConsoleASecondInAndLastsAndTakesAsMuchAsTheMovies() async throws
-{
+@Test func previewShowsBothMoviesASecondInAndLastsAndTakesAsMuchAsThem() async throws {
   let name = "2026-12-13-21-04-11-482"
+  let camera = RecordingInfo.Camera(
+    placement: CameraPlacement(x: 0, y: 0, width: 0.3), mirrored: true)
   let info = RecordingInfo(
     startedAt: try start(name), console: RecordingInfo.Console(start: 0.5),
-    player: RecordingInfo.Player(start: 0))
+    player: RecordingInfo.Player(start: 0, camera: camera))
   let store = FakeRecordingStore([
     RecordingFolder(
       name: name, fileNames: ["console.mov", "player.mov"], info: try info.jsonData())
   ])
   store.durations = ["Captiv/\(name)/console.mov": 60, "Captiv/\(name)/player.mov": 59]
   store.sizes = ["Captiv/\(name)/console.mov": 2_000, "Captiv/\(name)/player.mov": 500]
+  store.silent = ["Captiv/\(name)/player.mov"]
   let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
   let preview = try #require(await library.preview(of: name))
   #expect(preview.length == 60.5)
-  #expect(preview.frame != nil)
+  #expect(preview.console?.frame != nil)
+  #expect(preview.console?.hasSound == true)
+  #expect(preview.player?.frame != nil)
+  #expect(preview.player?.hasSound == false)
+  #expect(preview.camera == camera)
   #expect(preview.size == 2_500)
-  #expect(store.frameLoads.map(\.path) == ["Captiv/\(name)/console.mov"])
-  #expect(store.frameLoads.map(\.time) == [RecordingLibrary.frameTime])
-  #expect(store.frameLoads.map(\.maxPixelSize) == [RecordingLibrary.thumbnailPixelSize])
+  #expect(
+    store.frameLoads.map(\.path) == ["Captiv/\(name)/console.mov", "Captiv/\(name)/player.mov"])
+  #expect(store.frameLoads.map(\.time) == [RecordingLibrary.frameTime, RecordingLibrary.frameTime])
+  #expect(
+    store.frameLoads.map(\.maxPixelSize) == [
+      RecordingLibrary.thumbnailPixelSize, RecordingLibrary.thumbnailPixelSize,
+    ])
 
   _ = await library.preview(of: name)
-  #expect(store.frameLoads.count == 1)
+  #expect(store.frameLoads.count == 2)
 }
 
-@Test func previewTakesAFrameFromThePlayerHalfwayIntoAShortMovieWithoutAConsole() async throws {
+@Test func previewOfAShortSoundOnlyPlayerHasNoConsoleAndAStandardCamera() async throws {
   let name = "2026-12-13-21-04-11-482"
   let store = FakeRecordingStore([try folder(name, player: true)])
   store.durations = ["Captiv/\(name)/player.mov": 1.5]
@@ -161,23 +172,65 @@ private func folder(_ name: String, console: Bool = false, player: Bool = false)
   library.refresh()
   let preview = try #require(await library.preview(of: name))
   #expect(preview.length == 1.5)
-  #expect(preview.frame == nil)
+  #expect(preview.console == nil)
+  #expect(preview.player?.frame == nil)
+  #expect(preview.player?.hasSound == true)
+  #expect(preview.camera == RecordingInfo.Camera(placement: .standard, mirrored: false))
   #expect(preview.size == 300)
   #expect(store.frameLoads.map(\.path) == ["Captiv/\(name)/player.mov"])
   #expect(store.frameLoads.map(\.time) == [0.75])
 }
 
-@Test func previewHasNeitherLengthNorFrameNorSizeWhenNoMovieCanBeRead() async throws {
+@Test func previewShowsNeitherMovieNorSizeWhenNoneCanBeRead() async throws {
   let name = "2026-12-13-21-04-11-482"
   let store = FakeRecordingStore([try folder(name, console: true, player: true)])
   let library = RecordingLibrary(store: store, playback: FakeRecordingPlayback())
   library.refresh()
   let preview = try #require(await library.preview(of: name))
   #expect(preview.length == nil)
-  #expect(preview.frame == nil)
+  #expect(preview.console == nil)
+  #expect(preview.player == nil)
   #expect(preview.size == nil)
   #expect(store.frameLoads.isEmpty)
   #expect(await library.preview(of: "missing") == nil)
+}
+
+/// A blank picture of the given size.
+private func picture(width: Int, height: Int) throws -> CGImage {
+  try #require(
+    CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )?.makeImage())
+}
+
+@Test func cameraBoxSitsOnTheConsolesPictureInTheCamerasShape() throws {
+  let console = MoviePreview(frame: try picture(width: 4, height: 3), hasSound: true)
+  let player = MoviePreview(frame: try picture(width: 1, height: 1), hasSound: true)
+  let preview = RecordingPreview(
+    length: 60, console: console, player: player,
+    camera: RecordingInfo.Camera(placement: .standard, mirrored: false), size: nil)
+  let size = CGSize(width: 320, height: 180)
+  #expect(
+    preview.cameraFrame(of: try #require(player.frame), in: size)
+      == CameraPlacement.standard.frame(
+        in: CameraPlacement.pictureFrame(aspectRatio: 4.0 / 3.0, in: size), aspectRatio: 1))
+}
+
+@Test func cameraBoxTakesAMissingConsolePictureToBeWide() throws {
+  let camera = try picture(width: 4, height: 3)
+  let preview = RecordingPreview(
+    length: 60, console: MoviePreview(frame: nil, hasSound: true),
+    player: MoviePreview(frame: camera, hasSound: true),
+    camera: RecordingInfo.Camera(placement: .standard, mirrored: false), size: nil)
+  let size = CGSize(width: 320, height: 240)
+  #expect(
+    preview.cameraFrame(of: camera, in: size)
+      == CameraPlacement.standard.frame(
+        in: CameraPlacement.pictureFrame(
+          aspectRatio: RecordingPreview.emptyPictureAspectRatio, in: size),
+        aspectRatio: 4.0 / 3.0))
 }
 
 @Test func deletingARecordingForgetsItsPreview() async throws {
