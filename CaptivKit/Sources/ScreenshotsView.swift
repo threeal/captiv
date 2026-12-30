@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The page showing the screenshots as a grid of thumbnails, newest first, each with when it was taken. Clicking one
+/// The page showing the screenshots as a grid of thumbnails under a heading for each day, newest first, each with when
+/// it was taken. Clicking one
 /// views it filling the window, and its context menu deletes it after asking.
 ///
 /// The screenshots are listed again each time the page shows, picking up any saved since, and each thumbnail loads only
@@ -15,7 +16,7 @@ struct ScreenshotsView: View {
           "No Screenshots", systemImage: "photo.on.rectangle",
           description: Text("Screenshots saved while monitoring show up here."))
       } else {
-        GalleryGrid(items: library.screenshots, open: library.view) { screenshot in
+        GalleryGrid(days: library.days(), open: library.view) { screenshot in
           ScreenshotThumbnail(library: library, screenshot: screenshot)
         } menu: { screenshot in
           Button("Delete", systemImage: "trash", role: .destructive) {

@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A grid of thumbnails, each opening its item when clicked and offering the item's actions in its context menu.
+/// A grid of thumbnails under a heading for each day, each opening its item when clicked and offering the item's
+/// actions in its context menu.
 struct GalleryGrid<Item: Identifiable, Tile: View, Menu: View>: View where Item.ID == String {
-  let items: [Item]
+  let days: [GalleryDay<Item>]
   let open: (Item.ID) -> Void
   @ViewBuilder let tile: (Item) -> Tile
   @ViewBuilder let menu: (Item) -> Menu
@@ -10,15 +11,24 @@ struct GalleryGrid<Item: Identifiable, Tile: View, Menu: View>: View where Item.
   var body: some View {
     ScrollView {
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 240), spacing: 16)]) {
-        ForEach(items) { item in
-          Button {
-            open(item.id)
-          } label: {
-            tile(item)
+        ForEach(days) { day in
+          Section {
+            ForEach(day.items) { item in
+              Button {
+                open(item.id)
+              } label: {
+                tile(item)
+              }
+              .buttonStyle(.plain)
+              .contextMenu { menu(item) }
+              .accessibilityIdentifier(item.id)
+            }
+          } header: {
+            Text(day.title)
+              .font(.headline)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.top, 8)
           }
-          .buttonStyle(.plain)
-          .contextMenu { menu(item) }
-          .accessibilityIdentifier(item.id)
         }
       }
       .padding()

@@ -35,6 +35,18 @@ func fileNotNamedLikeAScreenshotIsNotOne(name: String) {
   #expect(Screenshot(fileName: name) == nil)
 }
 
+@Test func libraryGroupsScreenshotsByTheDayTheyWereTaken() throws {
+  let store = FakeScreenshotStore([newest, middle, oldest])
+  let now = try #require(Screenshot(fileName: newest)).takenAt
+  let library = ScreenshotLibrary(store: store, now: { now })
+  library.refresh()
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.locale = Locale(identifier: "en_US")
+  let days = library.days(calendar: calendar)
+  #expect(days.map(\.title) == ["Today", "Yesterday", "December 11, 2026"])
+  #expect(days.map { $0.items.map(\.id) } == [[newest], [middle], [oldest]])
+}
+
 @Test func libraryListsScreenshotsNewestFirst() {
   let library = makeLibrary(FakeScreenshotStore(["notes.txt"]))
   #expect(library.screenshots.map(\.id) == [newest, middle, oldest])
