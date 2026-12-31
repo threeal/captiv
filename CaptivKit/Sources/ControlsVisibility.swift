@@ -6,7 +6,9 @@ import SwiftUI
 /// They show when asked or once the pointer moves, until it stays still for the delay, and hide when asked or once it
 /// leaves. Hiding them other than by leaving also hides the pointer. A click on the picture, a press and release of
 /// the mouse without moving it, shows or hides them. While a control is held, such as a slider being dragged, they
-/// stay showing however still the pointer stays, and the delay starts over once it's released.
+/// stay showing however still the pointer stays, and the delay starts over once it's released. A press of the mouse
+/// while they show starts the delay over, as moving the pointer does, so clicking their buttons without moving keeps
+/// them showing.
 ///
 /// The controls start hidden.
 @Observable
@@ -52,6 +54,13 @@ public final class ControlsVisibility {
       guard !Task.isCancelled else { return }
       self?.hide()
     }
+  }
+
+  /// Starts the delay for hiding the controls over while they show, for a press of the mouse anywhere over them or the
+  /// picture, leaving hidden ones for the click to show.
+  public func pressed() {
+    guard isVisible else { return }
+    show()
   }
 
   /// Hides the controls and the pointer at once.
