@@ -80,16 +80,19 @@ public final class RecordingLibrary {
 
   private let store: any RecordingStore
   private let playback: any RecordingPlayback
+  private let preferences: any PlaybackPreferences
   private let now: () -> Date
 
-  /// A library of the recordings in the given store, played through the given playback, telling the time by the given
-  /// clock.
+  /// A library of the recordings in the given store, played through the given playback as the given preferences keep,
+  /// telling the time by the given clock.
   public init(
     store: any RecordingStore, playback: any RecordingPlayback,
+    preferences: any PlaybackPreferences = InMemoryPlaybackPreferences(),
     now: @escaping () -> Date = Date.init
   ) {
     self.store = store
     self.playback = playback
+    self.preferences = preferences
     self.now = now
   }
 
@@ -108,7 +111,8 @@ public final class RecordingLibrary {
   /// Plays the recording with the given ID in Captiv, while it's listed.
   public func play(_ id: Recording.ID) {
     guard let recording = recording(id) else { return }
-    player = RecordingPlayer(recording: recording, playback: playback, now: now)
+    player = RecordingPlayer(
+      recording: recording, playback: playback, preferences: preferences, now: now)
   }
 
   /// Stops playing the recording being played, going back to the thumbnails.

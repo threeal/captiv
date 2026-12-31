@@ -6,8 +6,8 @@ import SwiftUI
 /// The camera moves by dragging it, and resizes by dragging its corners while the controls show, as on the monitor. The
 /// levels of the console's sound and the player's microphone show at the top for each movie with sound, whether or not
 /// the controls do, as they do on the monitor while recording. The controls hold a button playing or pausing, the time
-/// played and the length, and a slider moving through the recording. Space also plays or pauses, and the left and right
-/// arrow keys skip back and forward.
+/// played and the length, a slider moving through the recording, and, with both movies, buttons playing the camera and
+/// microphone earlier or later. Space also plays or pauses, and the left and right arrow keys skip back and forward.
 struct RecordingPlayerView: View {
   /// How often, in seconds, the time played and the slider follow playing.
   private static let refreshInterval = 0.25
@@ -111,9 +111,7 @@ struct RecordingPlayerView: View {
         systemImage: player.isPlaying ? "pause.fill" : "play.fill",
         action: player.togglePlaying
       )
-      .labelStyle(.iconOnly)
-      .buttonStyle(.plain)
-      .frame(width: 16)
+      .buttonStyle(.icon)
       Text("\(minutesAndSeconds(player.currentTime)) / \(minutesAndSeconds(player.length))")
         .monospacedDigit()
       Slider(
@@ -122,11 +120,38 @@ struct RecordingPlayerView: View {
       )
       .controlSize(.small)
       .accessibilityIdentifier("Position")
+      if player.canShiftPlayer {
+        playerShift
+      }
     }
     .frame(maxWidth: 560)
     .overlayBadge()
     .padding(.horizontal, 24)
   }
+}
+
+extension RecordingPlayerView {
+  /// How much earlier or later the player's movie plays, with buttons shifting it.
+  private var playerShift: some View {
+    HStack(spacing: 2) {
+      Button(
+        "Play Camera and Microphone Earlier", systemImage: "minus",
+        action: player.shiftPlayerEarlier)
+      Text(milliseconds(player.playerShift))
+        .monospacedDigit()
+        .frame(minWidth: 52)
+      Button(
+        "Play Camera and Microphone Later", systemImage: "plus", action: player.shiftPlayerLater)
+    }
+    .buttonStyle(.icon)
+    .help("Shift the camera and microphone to line up with the console")
+  }
+}
+
+/// The given number of seconds as whole milliseconds, signed unless 0, such as "-120 ms".
+func milliseconds(_ seconds: TimeInterval) -> String {
+  let milliseconds = Int((seconds * 1_000).rounded())
+  return "\(milliseconds.formatted(.number.sign(strategy: .always(includingZero: false)))) ms"
 }
 
 /// The given number of seconds as minutes and seconds, such as "1:05".

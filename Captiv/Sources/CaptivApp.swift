@@ -88,13 +88,15 @@ private func makeCaptureModel() -> CaptureModel {
   )
 }
 
-/// Lists and plays the recordings in the Movies folder, unless running on stand-ins, which list a few sample ones
-/// instead, playing nothing.
+/// Lists and plays the recordings in the Movies folder, keeping how each plays in the saved preferences, unless running
+/// on stand-ins, which list a few sample ones instead, playing nothing and keeping no preferences.
 private func makeRecordingLibrary() -> RecordingLibrary {
   if usesStandIns() {
     return RecordingLibrary(store: SampleRecordings(), playback: SilentRecordingPlayback())
   }
-  return RecordingLibrary(store: MoviesRecordingStore(), playback: MoviesRecordingPlayback())
+  return RecordingLibrary(
+    store: MoviesRecordingStore(), playback: MoviesRecordingPlayback(),
+    preferences: UserDefaultsPlaybackPreferences())
 }
 
 /// Shows the screenshots in the Pictures folder, unless running on stand-ins, which show a few sample ones instead.
