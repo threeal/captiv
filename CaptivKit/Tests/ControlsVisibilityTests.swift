@@ -29,6 +29,18 @@ import Testing
   #expect(controls.pendingHide != nil)
 }
 
+@Test func holdingKeepsControlsShowingUntilReleased() async {
+  let controls = ControlsVisibility(hideDelay: .zero)
+  controls.hold(true)
+  #expect(controls.isVisible)
+  #expect(controls.pendingHide == nil)
+  controls.pointerMoved(to: CGPoint(x: 10, y: 10))
+  #expect(controls.pendingHide == nil)
+  controls.hold(false)
+  await controls.pendingHide?.value
+  #expect(!controls.isVisible)
+}
+
 @Test func togglingHidesShownControlsWithPointerAndShowsHiddenOnes() {
   let controls = ControlsVisibility(hideDelay: .seconds(60))
   controls.toggle()

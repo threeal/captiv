@@ -5,7 +5,8 @@ import SwiftUI
 ///
 /// They show when asked or once the pointer moves, until it stays still for the delay, and hide when asked or once it
 /// leaves. Hiding them other than by leaving also hides the pointer. A click on the picture, a press and release of
-/// the mouse without moving it, shows or hides them.
+/// the mouse without moving it, shows or hides them. While a control is held, such as a slider being dragged, they
+/// stay showing however still the pointer stays, and the delay starts over once it's released.
 ///
 /// The controls start hidden.
 @Observable
@@ -27,6 +28,9 @@ public final class ControlsVisibility {
   /// staying put, such as whenever what's under it changes.
   @ObservationIgnored private var pointerLocation: CGPoint?
 
+  /// Whether a control is held, keeping the controls showing.
+  @ObservationIgnored private(set) var isHeld = false
+
   /// Where the mouse was pressed on the picture, in screen coordinates, while it's held.
   @ObservationIgnored private var pressLocation: CGPoint?
 
@@ -36,12 +40,13 @@ public final class ControlsVisibility {
     self.hideDelay = hideDelay
   }
 
-  /// Shows the controls, and starts the delay over for hiding them.
+  /// Shows the controls, and starts the delay over for hiding them unless a control is held.
   public func show() {
     stopPendingHide()
     if !isVisible {
       isVisible = true
     }
+    guard !isHeld else { return }
     pendingHide = Task { [weak self, hideDelay] in
       try? await Task.sleep(for: hideDelay)
       guard !Task.isCancelled else { return }
@@ -54,6 +59,13 @@ public final class ControlsVisibility {
     stopPendingHide()
     isVisible = false
     pointerHides += 1
+  }
+
+  /// Keeps the controls showing while the given value says a control is held, and starts the delay over for hiding
+  /// them once it's released.
+  public func hold(_ isHeld: Bool) {
+    self.isHeld = isHeld
+    show()
   }
 
   /// Hides the controls while they show, or shows them while they're hidden.
