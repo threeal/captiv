@@ -3,8 +3,9 @@ import SwiftUI
 
 /// A page filling the window with a picture, such as the live monitor, with controls over it that stay out of the way.
 ///
-/// The controls show once the pointer moves, and hide along with it once it stays still. A click on the picture that
-/// doesn't drag it, or Esc, shows or hides them at once. They hold a button going back to the page this one was opened
+/// The controls show once the pointer moves, and hide along with it once it stays still, which a press of the mouse
+/// anywhere on the page puts off as moving does. A click on the picture that doesn't drag it, or Esc, shows or hides
+/// them at once. They hold a button going back to the page this one was opened
 /// from, along with whatever controls the page adds. Dragging the picture moves the window.
 struct FullWindowPage<Picture: View, Overlay: View>: View {
   let controls: ControlsVisibility
@@ -40,6 +41,7 @@ struct FullWindowPage<Picture: View, Overlay: View>: View {
         .transition(.opacity)
       }
     }
+    .simultaneousGesture(pressGesture)
     .ignoresSafeArea()
     .animation(.easeInOut(duration: 0.25), value: controls.isVisible)
     .background {
@@ -54,6 +56,11 @@ struct FullWindowPage<Picture: View, Overlay: View>: View {
     .toolbar(removing: .title)
     .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     .environment(\.colorScheme, .dark)
+  }
+
+  /// Tells the controls whenever the mouse is pressed anywhere on the page, its controls included.
+  private var pressGesture: some Gesture {
+    DragGesture(minimumDistance: 0).onChanged { _ in controls.pressed() }
   }
 
   /// Tells the controls where the mouse is pressed and released on the picture, on screen, to show or hide them on a

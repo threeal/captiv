@@ -41,6 +41,21 @@ import Testing
   #expect(!controls.isVisible)
 }
 
+@Test func pressingRestartsDelayOnlyWhileControlsShow() async {
+  let controls = ControlsVisibility(hideDelay: .seconds(60))
+  controls.pressed()
+  #expect(!controls.isVisible)
+  #expect(controls.pendingHide == nil)
+
+  controls.show()
+  let first = controls.pendingHide
+  controls.pressed()
+  await first?.value
+  #expect(controls.isVisible)
+  #expect(controls.pendingHide != nil)
+  #expect(controls.pendingHide != first)
+}
+
 @Test func togglingHidesShownControlsWithPointerAndShowsHiddenOnes() {
   let controls = ControlsVisibility(hideDelay: .seconds(60))
   controls.toggle()
