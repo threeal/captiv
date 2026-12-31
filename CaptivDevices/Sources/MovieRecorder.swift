@@ -83,8 +83,6 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
             AVVideoCompressionPropertiesKey: [AVVideoQualityKey: quality],
           ]
         )
-        // Tells the writer the frames come live, so it doesn't hold video back waiting for audio to interleave.
-        input.expectsMediaDataInRealTime = true
         self.videoReceiver = writer.inputReceiver(for: input)
         self.videoClock = video.clock
       }
@@ -100,7 +98,6 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
         // leaves the audio out instead.
         if writer.canApply(outputSettings: settings, forMediaType: .audio) {
           let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
-          input.expectsMediaDataInRealTime = true
           self.audioReceiver = writer.inputReceiver(for: input)
           self.audioClock = audio.clock
         }
@@ -206,7 +203,8 @@ nonisolated final class MovieRecorder: NSObject, AVCaptureVideoDataOutputSampleB
       markStarted(writer.outputURL, at: time)
     }
     guard let startTime, time >= startTime else { return }
-    // Appends only when the writer is ready, so a frame it can't take yet is dropped rather than waited for.
+    // Appends only when the writer is ready, so a frame it can't take yet is dropped rather than waited for, which also
+    // tells the writer the media comes live, so it doesn't hold video back waiting for audio to interleave.
     _ = try? receiver.appendImmediately(CMReadySampleBuffer(unsafeBuffer: buffer))
   }
 
