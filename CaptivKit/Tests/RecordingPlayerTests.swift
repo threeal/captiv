@@ -259,27 +259,43 @@ private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil, hasSou
   #expect(!recordingPlayer.hasPlayerSound)
 }
 
-@Test func levelsFollowTheMoviesWhilePlayingAndFallSilentWhilePaused() async throws {
+@Test func levelsShowEachMovieUpToWherePlayingIsOnItsOwnTime() async throws {
   let playback = FakeRecordingPlayback(
     LoadedMovies(console: consoleMovie, player: microphoneMovie))
-  playback.consoleDecibels = 0
-  playback.playerDecibels = -25
-  let recordingPlayer = RecordingPlayer(
-    recording: try recording(info(console: 0, player: 0, camera: nil)), playback: playback,
-    now: FakeClock().now)
-  await recordingPlayer.load()
+  let recording = try recording(info(console: 0, player: 1, camera: nil))
+  let consolePath = try #require(recording.consolePath)
+  let playerPath = try #require(recording.playerPath)
+  playback.levels = [
+    consolePath: MovieLevels(decibels: Array(repeating: -25, count: 20) + [0]),
+    playerPath: MovieLevels(decibels: [0]),
+  ]
+  let recordingPlayer = RecordingPlayer(recording: recording, playback: playback)
+  recordingPlayer.refreshConsoleLevels()
   #expect(recordingPlayer.consoleLevels == AudioLevels.silent)
-  recordingPlayer.sampleConsoleLevel()
-  recordingPlayer.samplePlayerLevel()
-  #expect(recordingPlayer.consoleLevels.last == 0)
-  #expect(recordingPlayer.playerLevels.last == 0)
 
-  recordingPlayer.togglePlaying()
-  recordingPlayer.sampleConsoleLevel()
-  recordingPlayer.samplePlayerLevel()
+  await recordingPlayer.load()
+  #expect(playback.levelsRead == [consolePath, playerPath])
+  recordingPlayer.refreshConsoleLevels()
+  recordingPlayer.refreshPlayerLevels()
+  #expect(recordingPlayer.consoleLevels.last == 0.5)
+  #expect(recordingPlayer.playerLevels == AudioLevels.silent)
+
+  recordingPlayer.seek(to: 1.025)
+  recordingPlayer.refreshConsoleLevels()
+  recordingPlayer.refreshPlayerLevels()
   #expect(recordingPlayer.consoleLevels.last == 1)
-  #expect(recordingPlayer.playerLevels.last == 0.5)
-  #expect(recordingPlayer.consoleLevels.count == AudioLevels.count)
+  #expect(recordingPlayer.consoleLevels.dropLast().suffix(20).allSatisfy { $0 == 0.5 })
+  #expect(recordingPlayer.consoleLevels.prefix(3).allSatisfy { $0 == 0 })
+  #expect(recordingPlayer.playerLevels.last == 1)
+  #expect(recordingPlayer.playerLevels.dropLast().allSatisfy { $0 == 0 })
+}
+
+@Test func levelsAreReadOnlyForMoviesWithSound() async throws {
+  let playback = FakeRecordingPlayback(LoadedMovies(console: consoleMovie, player: playerMovie))
+  let recording = try recording(info(console: 0, player: 0))
+  let recordingPlayer = RecordingPlayer(recording: recording, playback: playback)
+  await recordingPlayer.load()
+  #expect(playback.levelsRead == [try #require(recording.consolePath)])
 }
 
 @Test func cameraMovesWithoutChangingTheInfo() async throws {

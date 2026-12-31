@@ -4,10 +4,11 @@ import SwiftUI
 /// the picture and the player's movie as the camera on it, or on an empty screen without the console's.
 ///
 /// The camera moves by dragging it, and resizes by dragging its corners while the controls show, as on the monitor. The
-/// levels of the console's sound and the player's microphone show at the top for each movie with sound, whether or not
-/// the controls do, as they do on the monitor while recording. The controls hold a button playing or pausing, the time
-/// played and the length, a slider moving through the recording, and, with both movies, buttons playing the camera and
-/// microphone earlier or later. Space also plays or pauses, and the left and right arrow keys skip back and forward.
+/// levels of the console's sound and the player's microphone leading up to where playing is show at the top for each
+/// movie with sound, whether or not the controls do, as they do on the monitor while recording. The controls hold a
+/// button playing or pausing, the time played and the length, a slider moving through the recording, and, with both
+/// movies, buttons playing the camera and microphone earlier or later. Space also plays or pauses, and the left and
+/// right arrow keys skip back and forward.
 struct RecordingPlayerView: View {
   /// How often, in seconds, the time played and the slider follow playing.
   private static let refreshInterval = 0.25
@@ -69,12 +70,12 @@ struct RecordingPlayerView: View {
       if player.hasConsoleSound {
         AudioLevelBadge(
           systemImage: "speaker.wave.2.fill", levels: player.consoleLevels, label: "Audio level",
-          sample: player.sampleConsoleLevel)
+          sample: player.refreshConsoleLevels)
       }
       if player.hasPlayerSound {
         AudioLevelBadge(
           systemImage: "mic.fill", levels: player.playerLevels, label: "Microphone level",
-          sample: player.samplePlayerLevel)
+          sample: player.refreshPlayerLevels)
       }
     }
   }
