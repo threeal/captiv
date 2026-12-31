@@ -117,7 +117,8 @@ struct RecordingPlayerView: View {
       Text("\(minutesAndSeconds(player.currentTime)) / \(minutesAndSeconds(player.length))")
         .monospacedDigit()
       Slider(
-        value: Binding(get: { player.currentTime }, set: player.seek(to:)), in: 0...player.length
+        value: Binding(get: { player.currentTime }, set: player.seek(to:)), in: 0...player.length,
+        onEditingChanged: controls.hold
       )
       .controlSize(.small)
       .accessibilityIdentifier("Position")
