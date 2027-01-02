@@ -17,12 +17,14 @@ struct RecordingPlayerView: View {
   let back: () -> Void
 
   @State private var drag: CameraDrag
+  @State private var sliderHold: PositionSliderHold
 
   init(player: RecordingPlayer, controls: ControlsVisibility, back: @escaping () -> Void) {
     self.player = player
     self.controls = controls
     self.back = back
     _drag = State(initialValue: CameraDrag(place: player.placeCamera, controls: controls))
+    _sliderHold = State(initialValue: PositionSliderHold(controls: controls, player: player))
   }
 
   var body: some View {
@@ -107,8 +109,8 @@ struct RecordingPlayerView: View {
   private var transport: some View {
     HStack(spacing: 12) {
       Button(
-        player.isPlaying ? "Pause" : "Play",
-        systemImage: player.isPlaying ? "pause.fill" : "play.fill",
+        player.showsPlaying ? "Pause" : "Play",
+        systemImage: player.showsPlaying ? "pause.fill" : "play.fill",
         action: player.togglePlaying
       )
       .buttonStyle(.icon)
@@ -116,7 +118,7 @@ struct RecordingPlayerView: View {
         .monospacedDigit()
       Slider(
         value: Binding(get: { player.currentTime }, set: player.seek(to:)), in: 0...player.length,
-        onEditingChanged: controls.hold
+        onEditingChanged: sliderHold.hold
       )
       .controlSize(.small)
       .accessibilityIdentifier("Position")

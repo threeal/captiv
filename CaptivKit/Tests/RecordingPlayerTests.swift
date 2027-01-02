@@ -164,6 +164,45 @@ private let microphoneMovie = LoadedMovie(duration: 59, aspectRatio: nil, hasSou
   #expect(playback.paused.isEmpty)
 }
 
+@Test func scrubbingWhilePlayingHoldsStillAndPlaysOnOnceItEnds() async throws {
+  let playback = FakeRecordingPlayback(LoadedMovies(console: consoleMovie))
+  let clock = FakeClock()
+  let recordingPlayer = RecordingPlayer(
+    recording: try recording(info(console: 0)), playback: playback, now: clock.now)
+  await recordingPlayer.load()
+  recordingPlayer.togglePlaying()
+  clock.advance(by: 2.1)
+
+  recordingPlayer.scrub(true)
+  #expect(!recordingPlayer.isPlaying)
+  #expect(recordingPlayer.showsPlaying)
+  #expect(abs((playback.paused.last?.console ?? 0) - 2) < 0.000_001)
+  recordingPlayer.seek(to: 30)
+  recordingPlayer.seek(to: 40)
+  clock.advance(by: 5)
+  #expect(recordingPlayer.currentTime == 40)
+  #expect(playback.played.count == 1)
+  #expect(playback.paused.last == MovieTimes(console: 40))
+
+  recordingPlayer.scrub(false)
+  #expect(recordingPlayer.isPlaying)
+  #expect(recordingPlayer.showsPlaying)
+  #expect(playback.played.last?.times == MovieTimes(console: 40))
+}
+
+@Test func scrubbingWhilePausedStaysPaused() async throws {
+  let playback = FakeRecordingPlayback(LoadedMovies(console: consoleMovie))
+  let recordingPlayer = RecordingPlayer(
+    recording: try recording(info(console: 0)), playback: playback)
+  await recordingPlayer.load()
+  recordingPlayer.scrub(true)
+  recordingPlayer.seek(to: 10)
+  recordingPlayer.scrub(false)
+  #expect(!recordingPlayer.showsPlaying)
+  #expect(playback.played.isEmpty)
+  #expect(playback.paused.last == MovieTimes(console: 10))
+}
+
 @Test func playingKeepsTimeFromWhenItStartsUntilPaused() async throws {
   let playback = FakeRecordingPlayback(LoadedMovies(console: consoleMovie, player: playerMovie))
   let clock = FakeClock()

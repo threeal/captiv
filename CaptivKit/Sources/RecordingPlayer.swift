@@ -7,8 +7,10 @@ import Observation
 ///
 /// The player's movie, camera and microphone together, can play earlier or later than recorded, such as to line up the
 /// console's sound the microphone picked up with the console's own, kept as a preference for the recording apart from
-/// its info. The camera starts where the info places it and can be moved from there, without changing the info. It starts paused
-/// at the beginning once its movies load. Playing stops at the end, and playing again from there starts over. It tracks
+/// its info. The camera starts where the info places it and can be moved from there, without changing the info. It
+/// starts paused at the beginning once its movies load. Playing stops at the end, and playing again from there starts
+/// over. While scrubbing, it holds still at each position it moves to, and plays on from the last once scrubbing ends
+/// if it was playing before. It tracks
 /// the recent levels of each movie's sound while playing, falling silent while paused.
 @Observable
 public final class RecordingPlayer {
@@ -37,6 +39,9 @@ public final class RecordingPlayer {
 
   /// How many seconds later than recorded the player's movie plays, negative for earlier.
   public private(set) var playerShift: TimeInterval
+
+  /// Whether scrubbing holds playing still, to play on once it ends.
+  private var playsAfterScrubbing = false
 
   /// The recent levels of the console's sound, oldest first, each from 0 for silence to 1 for full scale.
   public private(set) var consoleLevels = AudioLevels.silent
@@ -116,6 +121,11 @@ public final class RecordingPlayer {
     movies?.console != nil && movies?.player != nil
   }
 
+  /// Whether to show it as playing: playing, or held still by scrubbing to play on once it ends.
+  public var showsPlaying: Bool {
+    isPlaying || playsAfterScrubbing
+  }
+
   /// How long the recording plays, in seconds, which is 0 until it loads.
   public var length: TimeInterval {
     timeline?.length ?? 0
@@ -168,6 +178,19 @@ public final class RecordingPlayer {
   /// Plays the player's movie a ``playerShiftStep`` later, staying where playing is.
   public func shiftPlayerLater() {
     shiftPlayer(by: Self.playerShiftStep)
+  }
+
+  /// Holds still while the given value says scrubbing, such as by holding the slider, and plays on from where it is
+  /// once scrubbing ends if it was playing before.
+  public func scrub(_ isScrubbing: Bool) {
+    if isScrubbing {
+      guard isPlaying else { return }
+      playsAfterScrubbing = true
+      pause(at: currentTime)
+    } else if playsAfterScrubbing {
+      playsAfterScrubbing = false
+      play(from: currentTime)
+    }
   }
 
   /// Moves back by ``skipInterval``.
